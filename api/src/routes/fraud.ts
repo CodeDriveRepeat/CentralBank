@@ -6,6 +6,7 @@ import { logAuditEvent } from '../utils/logger.js';
 import { fraudService } from '../services/fraud.js';
 
 const router = Router();
+router.use(authenticate);
 
 // OWASP: Injection Risks - Strict validation schemas
 const analyzeTransactionSchema = z.object({
@@ -24,6 +25,7 @@ const overrideAlertSchema = z.object({
  */
 router.post(
   '/analyze',
+  requirePermission('fraud_analyze'),
   validate(analyzeTransactionSchema),
   asyncHandler(async (req: Request, res: Response) => {
     // OWASP: Insecure Deserialization - Never trust JSON structure or types
@@ -35,7 +37,7 @@ router.post(
 
       logAuditEvent({
         action: 'FRAUD_ALERT_CREATED',
-        actor: 'system',
+        actor: req.auth!.institutionId,
         resource: 'fraud_alert',
         resourceId: alertId,
         details: { amount, from, to },
@@ -50,9 +52,6 @@ router.post(
     res.status(204).send();
   })
 );
-
-// All other routes require authentication
-router.use(authenticate);
 
 /**
  * Override a fraud alert

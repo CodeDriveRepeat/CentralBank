@@ -46,7 +46,7 @@ describe('auditor read-only boundary', () => {
   });
   it('rejects all writes even for wildcard permissions and mixed administrative roles', async () => {
     const { bearer } = token(['AUDITOR', 'ECB_ADMIN'], ['*']);
-    for (const path of ['/transfers/mint', '/transfers/burn', '/transfers', '/transfers/freeze', '/transfers/unfreeze', '/transfers/escrow', '/transfers/release-escrow', '/transfers/burn-escrow', '/transfers/waterfall', '/admin/system/pause', '/admin/system/propose-unpause', '/admin/system/confirm-unpause', '/admin/roles/grant', '/governance/keys', '/wallets', '/payments']) {
+    for (const path of ['/transfers/mint', '/transfers/burn', '/transfers', '/transfers/freeze', '/transfers/unfreeze', '/transfers/escrow', '/transfers/release-escrow', '/transfers/burn-escrow', '/transfers/waterfall', '/admin/system/pause', '/admin/system/propose-unpause', '/admin/system/confirm-unpause', '/admin/roles/grant', '/governance/keys', '/wallets', '/payments', '/fraud/analyze', '/fraud/alerts/fixture/override']) {
       const response = await request(app).post(`/api/v1${path}`).set('Authorization', `Bearer ${bearer}`).send({});
       expect(response.status, path).toBe(403); expect(response.body.error.message).toContain('read-only');
     }

@@ -1,59 +1,48 @@
-import request from 'supertest'
-import { beforeAll, describe, expect, it } from 'vitest'
-import fs from 'fs'
-import path from 'path'
+import request from 'supertest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-let app: any
-
-const ALERTS_LOG = path.join(process.cwd(), 'logs', 'alerts.jsonl')
+let app: any, fraud: any;
+const tx = { amount: 200001, from: `0x${'a'.repeat(40)}`, to: `0x${'b'.repeat(40)}` };
+const analyze = (body = tx, key = 'demo-ecb-key') => request(app).post('/api/v1/fraud/analyze').set('X-API-Key', key).send(body);
 
 beforeAll(async () => {
-  process.env.ADMIN_OVERRIDE_TOKEN = 'test-token'
-  process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = '0x' + '1'.repeat(64)
-  process.env.CONTRACT_PERMISSIONING = '0x' + '2'.repeat(40)
-  process.env.CONTRACT_WALLET_REGISTRY = '0x' + '3'.repeat(40)
-  process.env.CONTRACT_TOKEN_LEDGER = '0x' + '4'.repeat(40)
-  process.env.CONTRACT_CONDITIONAL_PAYMENTS = '0x' + '5'.repeat(40)
+  process.env.NODE_ENV = 'test';
+  process.env.ALLOW_DEMO_IDENTITIES = 'true';
+  process.env.MTLS_ENABLED = 'false';
+  ({ fraudService: fraud } = await import('../src/services/fraud.js'));
+  vi.spyOn(fraud, 'createAlert').mockResolvedValue('isolated-alert');
+  vi.spyOn(fraud, 'overrideAlert').mockResolvedValue(true);
+  ({ app } = await import('../src/index.js'));
+});
+beforeEach(() => vi.clearAllMocks());
 
-  const dir = path.join(process.cwd(), 'logs')
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir)
-  if (fs.existsSync(ALERTS_LOG)) fs.unlinkSync(ALERTS_LOG)
-
-  const mod = await import('../src/index.js')
-  app = mod.app
-})
-
-describe('fraud endpoints', () => {
-  it('creates an alert for high amount', async () => {
-    const tx = {
-      amount: 200000,
-      from: '0x' + 'a'.repeat(40),
-      to: '0x' + 'b'.repeat(40)
-    }
-    const res = await request(app).post('/api/v1/fraud/analyze').send(tx)
-    expect([201, 204]).toContain(res.status)
-    if (res.status === 201) {
-      expect(res.body).toHaveProperty('id')
-    }
-  })
-
-  it('can override an alert', async () => {
-    const tx = {
-      amount: 200000,
-      from: '0x' + 'c'.repeat(40),
-      to: '0x' + 'd'.repeat(40)
-    }
-    const create = await request(app).post('/api/v1/fraud/analyze').send(tx)
-    if (create.status !== 201) return
-    const id = create.body.id
-
-    const override = await request(app)
-      .post(`/api/v1/fraud/alerts/${id}/override`)
-      .set('Authorization', 'Bearer test-token')
-      .send({ agent_id: 'cs-agent-1', reason: 'tested override' })
-
-    expect(override.status).toBe(200)
-    expect(override.body.updated).toBeDefined()
-    expect(override.body.updated.status).toBe('overridden')
-  })
-})
+describe('authenticated fraud endpoints', () => {
+  it('creates a high-amount alert through the actual authenticated route', async () => {
+    const response = await analyze();
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ id: 'isolated-alert' });
+    expect(fraud.createAlert).toHaveBeenCalledExactlyOnceWith(tx.amount, tx.from, tx.to);
+  });
+  it('returns no alert at the threshold without calling storage', async () => {
+    expect((await analyze({ ...tx, amount: 200000 })).status).toBe(204);
+    expect(fraud.createAlert).not.toHaveBeenCalled();
+  });
+  it('rejects anonymous and unpermitted callers before creating alerts', async () => {
+    expect((await request(app).post('/api/v1/fraud/analyze').send(tx)).status).toBe(401);
+    expect((await analyze(tx, 'demo-psp-key')).status).toBe(403);
+    expect(fraud.createAlert).not.toHaveBeenCalled();
+  });
+  it('overrides with an authorized credential and the mounted response schema', async () => {
+    const response = await request(app).post('/api/v1/fraud/alerts/isolated-alert/override')
+      .set('X-API-Key', 'demo-ecb-key').send({ agent_id: 'fixture-reviewer', reason: 'authorized reference override' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ success: true, data: { id: 'isolated-alert', status: 'overridden', overridden_by: 'fixture-reviewer', overridden_at: expect.any(String) } });
+    expect(fraud.overrideAlert).toHaveBeenCalledExactlyOnceWith('isolated-alert', 'fixture-reviewer', 'authorized reference override');
+  });
+  it('preserves validation and storage failure errors', async () => {
+    expect((await analyze({ ...tx, amount: -1 })).status).toBe(400);
+    expect(fraud.createAlert).not.toHaveBeenCalled();
+    fraud.createAlert.mockRejectedValueOnce(new Error('isolated persistence failure'));
+    expect((await analyze()).status).toBe(500);
+  });
+});
