@@ -12,6 +12,7 @@ class LayoutTest(unittest.TestCase):
             ("api/src/index.ts", "app.use('/api/v1', router)", True),
             ("api/src/config.ts", "const mode = process.env.PROTOCOL_STACK", False),
             ("contracts/src/DigitalToken.sol", "pragma solidity ^0.8.20;", False),
+            (".github/workflows/check.yml", "forge script script/DeployCentralBank.s.sol", False),
             ("deploy/opentofu/boot.sh", "CONTRACT_TOKEN_LEDGER_V2=old", False),
         ]:
             with self.subTest(file=file), tempfile.TemporaryDirectory() as directory:

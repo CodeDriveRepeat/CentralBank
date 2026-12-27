@@ -96,25 +96,11 @@ jobs:
           done
           cast block-number --rpc-url "$CENTRALBANK_INTEGRATION_RPC_URL" >/dev/null
 
-          cd contracts
-          forge script script/DeployCentralBank.s.sol:DeployLabEnvironment \
-            --rpc-url "$CENTRALBANK_INTEGRATION_RPC_URL" \
-            --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 \
-            --unlocked \
-            --broadcast
-
-          RUN_FILE=broadcast/DeployCentralBank.s.sol/31337/run-latest.json
-          addr() {
-            jq -er --arg n "$1" \
-              '[.transactions[] | select(.transactionType=="CREATE" and .contractName==$n)][0].contractAddress' \
-              "$RUN_FILE"
-          }
-          export CONTRACT_PERMISSIONING="$(addr Permissioning)"
-          export CONTRACT_WALLET_REGISTRY="$(addr WalletRegistry)"
-          export CONTRACT_DIGITAL_TOKEN="$(addr DigitalToken)"
-          export CONTRACT_CONDITIONAL_PAYMENTS="$(addr ConditionalPayments)"
-
-          cd ../api
+          RPC_URL="$CENTRALBANK_INTEGRATION_RPC_URL" bash scripts/lab-mvp-smoke.sh
+          set -a
+          source api/.env.lab
+          set +a
+          cd api
           npm ci
           set +e
           OUTPUT=$(npm test -- --run test/chain-integration.test.ts 2>&1)
