@@ -20,7 +20,7 @@
     "build": "tsup src/index.ts --format cjs,esm --dts --clean",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
     "test": "vitest",
-    "lint": "eslint src --ext .ts",
+    "lint": "eslint src",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -43,12 +43,12 @@
   },
   "devDependencies": {
     "@types/node": "^22.12.0",
-    "tsup": "^8.0.1",
+    "tsup": "^9.0.0",
     "typescript": "^5.3.3",
     "vitest": "5.0.3",
-    "eslint": "^8.56.0",
-    "@typescript-eslint/eslint-plugin": "^6.18.1",
-    "@typescript-eslint/parser": "^6.18.1",
-    "vite": "8.3.8"
+    "eslint": "^10.17.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "vite": "8.4.6"
   }
 }

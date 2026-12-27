@@ -54,6 +54,9 @@ jobs:
         if: matrix.package == 'sdk'
         working-directory: api
         run: npm ci
+      - name: SDK lint
+        if: matrix.package == 'sdk'
+        run: npm run lint
       - name: Build
         run: npm run build
       - name: Test
