@@ -16,7 +16,7 @@ CentralBank models those concerns as independent protocol components instead of 
 
 ## Project website
 
-The responsive project introduction and architecture explorer live in [`website/`](website/README.md). Build the dependency-free static site with `node website/build.mjs`; publish `website/dist` with a static host. The site has no connection to a settlement system.
+Visit the [CentralBank project site](https://codedriverepeat.github.io/CentralBank/). The responsive introduction and architecture explorer live in [`website/`](website/README.md). Build the dependency-free static site with `node website/build.mjs`; publish `website/dist` with a static host. The site has no connection to a settlement system.
 
 ## Architecture
 
