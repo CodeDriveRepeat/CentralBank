@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { blockchainService, WalletType } from '../services/blockchain.js';
-import { authenticate, requirePermission } from '../middleware/auth.js';
+import { authenticate, requirePermission, requireRole } from '../middleware/auth.js';
 import { validate, asyncHandler, NotFoundError } from '../middleware/errors.js';
 import { idempotency, strictRateLimiter } from '../middleware/common.js';
 import { logAuditEvent } from '../utils/logger.js';
@@ -37,6 +37,7 @@ router.use(authenticate);
 router.post(
   '/',
   requirePermission('register_wallet'),
+  requireRole('ECB_ADMIN', 'PSP_OPERATOR'),
   strictRateLimiter,
   validate(registerWalletSchema),
   idempotency,
@@ -166,6 +167,7 @@ router.get(
 router.post(
   '/:address/deactivate',
   requirePermission('register_wallet'),
+  requireRole('ECB_ADMIN', 'PSP_OPERATOR'),
   strictRateLimiter,
   validate(deactivateWalletSchema),
   asyncHandler(async (req: Request, res: Response) => {
@@ -210,6 +212,7 @@ router.post(
 router.post(
   '/:address/reactivate',
   requirePermission('register_wallet'),
+  requireRole('ECB_ADMIN', 'PSP_OPERATOR'),
   strictRateLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     // OWASP: Injection - Use strictly validated path parameters
@@ -250,6 +253,7 @@ router.post(
 router.put(
   '/:address/linked-bank',
   requirePermission('register_wallet'),
+  requireRole('ECB_ADMIN', 'PSP_OPERATOR'),
   strictRateLimiter,
   validate(updateLinkedBankSchema),
   asyncHandler(async (req: Request, res: Response) => {

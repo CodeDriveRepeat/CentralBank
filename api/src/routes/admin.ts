@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { blockchainService, ROLES } from '../services/blockchain.js';
-import { authenticate, requireRole, validateKeyRole } from '../middleware/auth.js';
+import { authenticate, requirePermission, requireRole, validateKeyRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { strictRateLimiter } from '../middleware/common.js';
 import { logAuditEvent } from '../utils/logger.js';
@@ -8,10 +8,7 @@ import { KeyRole } from '../services/governance.js';
 
 const router = Router();
 
-// All admin routes require authentication and ECB/NCB role
 router.use(authenticate);
-router.use(requireRole('ECB_ADMIN', 'NCB_OPERATOR'));
-router.use(validateKeyRole(KeyRole.OPERATIONAL)); // Minimum role for admin operations
 
 /**
  * @openapi
@@ -22,6 +19,10 @@ router.use(validateKeyRole(KeyRole.OPERATIONAL)); // Minimum role for admin oper
  */
 router.get(
   '/system/status',
+  requireRole('ECB_ADMIN', 'NCB_OPERATOR', 'AUDITOR'),
+  (req, res, next) => req.auth!.roles.includes('AUDITOR')
+    ? requirePermission('read')(req, res, next)
+    : validateKeyRole(KeyRole.OPERATIONAL)(req, res, next),
   asyncHandler(async (_req: Request, res: Response) => {
     const [blockNumber, totalSupply, isPaused, gasPrice] = await Promise.all([
       blockchainService.getBlockNumber(),
@@ -53,6 +54,10 @@ router.get(
     });
   })
 );
+
+// Preserve the existing boundary for every other administrative route.
+router.use(requireRole('ECB_ADMIN', 'NCB_OPERATOR'));
+router.use(validateKeyRole(KeyRole.OPERATIONAL));
 
 /**
  * @openapi

@@ -31,7 +31,9 @@
     "escrow": "Treuhandverwaltung",
     "security": "Sicherheit & Schlüssel",
     "audit": "Audit-Protokoll",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "bank": "Bankoperationen",
+    "wallets": "Wallet-Registrierung"
   },
   "dashboard": {
     "title": "EZB-Souveränitätskontroll-Dashboard",

@@ -86,6 +86,16 @@ function initDemoKeys() {
       createdAt: new Date(),
     },
     {
+      keyId: 'demo-auditor-key',
+      institutionId: 'reference-audit',
+      institutionName: 'Reference auditor (lab)',
+      roles: ['AUDITOR'],
+      permissions: ['read', 'audit_read'],
+      rateLimit: 1000,
+      isActive: true,
+      createdAt: new Date(),
+    },
+    {
       keyId: 'demo-psp-key',
       institutionId: 'psp-eu-01',
       institutionName: 'European Payment Services',
@@ -211,8 +221,16 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
   const hasApiKey = Boolean(req.headers[config.auth.apiKeyHeader.toLowerCase()]);
   const hasBearer = req.headers.authorization?.startsWith('Bearer ');
 
-  if (hasApiKey) return apiKeyAuth(req, res, next);
-  if (hasBearer) return jwtAuth(req, res, next);
+  const authorized: NextFunction = error => {
+    if (error) return next(error);
+    // Auditor credentials remain read-only even when issued overbroad permissions.
+    if (req.auth?.roles.includes('AUDITOR') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return next(new AuthorizationError('Auditor sessions are read-only'));
+    }
+    next();
+  };
+  if (hasApiKey) return apiKeyAuth(req, res, authorized);
+  if (hasBearer) return jwtAuth(req, res, authorized);
   return next(new AuthenticationError('Authentication required (API key or Bearer token)'));
 }
 
