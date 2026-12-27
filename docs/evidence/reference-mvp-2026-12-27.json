@@ -99,9 +99,10 @@
   "hosted_ci": "not yet verified at local acceptance",
   "owned_process_cleanup": "preview/API sessions stopped; Anvil PID 3077293 confirmed stopped",
   "release_hardening": {
-    "sdk_vite": "8.3.8 explicit test dependency; isolated npm ci/build and 7 tests passed",
+    "sdk_vite": "8.4.6 explicit test dependency; supported tsup9/eslint10/TS-eslint8 parents; isolated npm ci/lint/build/consumer checks and 7 tests passed",
     "api_semver": "7.8.6; compatible advisory patch; npm ci/build and 97 API tests passed with 16 accounted skips",
     "latest_api_log": "/tmp/centralbank-api-security-patch.log",
-    "final_revision_hosted_checks": "https://github.com/CodeDriveRepeat/CentralBank/pull/89/checks"
+    "final_revision_hosted_checks": "https://github.com/CodeDriveRepeat/CentralBank/pull/89/checks",
+    "sdk_development_advisories": "esbuild0.28.2/minimatch11.0.28; SDK registry audit zero; no transitive overrides"
   }
 }

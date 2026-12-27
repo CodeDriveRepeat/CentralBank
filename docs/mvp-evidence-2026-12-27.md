@@ -29,7 +29,7 @@ All rows below pass within the explicitly isolated reference scope. Evidence com
 
 ## Release hardening follow-up
 
-A fresh isolated SDK checkout exposed an undeclared test-runner dependency masked by the full repository install. The SDK now declares Vite 8.3.8 explicitly; clean isolated installs, all build formats and seven normal tests passed with the live case explicitly gated. Package workflows use committed lockfiles and install the gateway schema-test prerequisite.
+A fresh isolated SDK checkout exposed an undeclared test-runner dependency masked by the full repository install. The SDK now declares Vite 8.4.6 explicitly and uses supported tsup 9 / ESLint 10 / TypeScript ESLint 8 parents. This resolves esbuild 0.28.2 and minimatch 11.0.28 without transitive overrides, removing the four development advisories surfaced by the new lockfile. Truly isolated clean installs, lint, CJS/ESM/declaration builds and consumers, and seven normal tests passed with the live case explicitly gated. SDK registry audit reported zero vulnerabilities; this is not a project-wide external audit. Package workflows use committed lockfiles and install the gateway schema-test prerequisite.
 
 The API runtime dependency `semver` was updated from 7.8.5 to patched 7.8.6 for the remaining moderate range-parser ReDoS advisory (Dependabot alert 445). The compatible three-field lockfile update passed a clean install, TypeScript build and 97 API tests (16 skips accounted for above). These release/build follow-ups are distinguished from the original behavior-implementation SHA; hosted validation is attached to PR #89 for the final revision.
 
