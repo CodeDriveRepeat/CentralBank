@@ -20,7 +20,7 @@
     <section class="hero wrap">
       <div class="hero-copy">
         <p class="eyebrow">OPEN SOURCE · RESEARCH INFRASTRUCTURE</p>
-        <h1>Digital money.<br>Explicit <em>boundaries.</em></h1>
+        <h1>Digital money.<br> Explicit <em>boundaries.</em></h1>
         <p class="intro">A reference protocol for digital tokens. Separate the ledger from policy, authority from custody, and research from production.</p>
         <div class="actions"><a class="button primary" href="#start">Explore the reference</a><a class="button secondary" href="https://github.com/CodeDriveRepeat/CentralBank/tree/main/docs">Read the documentation</a></div>
         <p class="hero-note"><span class="tag">REFERENCE MVP</span> Lab-validated reference. No live monetary value.</p>
@@ -39,7 +39,7 @@
     </section>
     <div class="scope-band"><div class="wrap scope-inner"><span>BUILT FOR EXPLORATION</span><p>Protocol engineers <b>/</b> Institutional research <b>/</b> Policy &amp; systems teams</p></div></div>
     <section class="section wrap principles" id="overview">
-      <div class="section-intro"><p class="eyebrow">BEYOND A TOKEN CONTRACT</p><h2>The system around<br>the balance.</h2></div>
+      <div class="section-intro"><p class="eyebrow">BEYOND A TOKEN CONTRACT</p><h2>The system around<br> the balance.</h2></div>
       <div class="principle-list">
         <article><span class="line-icon">▤</span><div><h3>Accounting stays in the ledger</h3><p>Controllers receive scoped capabilities. Issuance, redemption and escrow do not become separate sources of monetary truth.</p></div></article>
         <article><span class="line-icon">◇</span><div><h3>Policy stays adaptable</h3><p>Holding limits, sanctions and emergency controls compose around the core. Currency and jurisdiction belong in deployment profiles.</p></div></article>
@@ -52,17 +52,17 @@
         <input type="radio" id="stack-v1" name="stack" checked><label for="stack-v1">v1 · Default gateway</label>
         <input type="radio" id="stack-v2" name="stack"><label for="stack-v2">v2 · Modular protocol</label>
         <div class="stack-panel v1-panel">
-          <div class="flow"><div><span>INSTITUTIONAL ACCESS</span><h3>API gateway</h3><p>Authorization · mTLS<br>Payer-signed relay</p></div><span class="connector" aria-hidden="true"></span><div class="flow-core"><span>ACCOUNTING</span><h3>DigitalToken</h3><p>Balances · mint / burn<br>Transfers · freeze / pause</p></div><span class="connector" aria-hidden="true"></span><div><span>SUPPORTING CONTRACTS</span><h3>Registry &amp; payments</h3><p>WalletRegistry<br>ConditionalPayments</p></div></div>
+          <div class="flow"><div><span>INSTITUTIONAL ACCESS</span><h3>API gateway</h3><p>Authorization · mTLS<br> Payer-signed relay</p></div><span class="connector" aria-hidden="true"></span><div class="flow-core"><span>ACCOUNTING</span><h3>DigitalToken</h3><p>Balances · mint / burn<br> Transfers · freeze / pause</p></div><span class="connector" aria-hidden="true"></span><div><span>SUPPORTING CONTRACTS</span><h3>Registry &amp; payments</h3><p>WalletRegistry<br> ConditionalPayments</p></div></div>
           <div class="stack-caption"><span class="tag blue">REFERENCE PATH</span><p>Deploy with <code>make deploy-local</code>. The lab demo checklist follows this stack.</p><a href="https://github.com/CodeDriveRepeat/CentralBank/blob/main/docs/mvp-demo-checklist.md">Open demo checklist</a></div>
         </div>
         <div class="stack-panel v2-panel">
-          <div class="flow"><div><span>INSTITUTIONAL ACCESS</span><h3>API gateway</h3><p><code>PROTOCOL_STACK=v2</code><br>Configured V2 addresses</p></div><span class="connector" aria-hidden="true"></span><div class="flow-core"><span>MODULAR ACCOUNTING</span><h3>TokenLedgerV2</h3><p>Scoped controllers<br>Composite transfer policy</p></div><span class="connector" aria-hidden="true"></span><div><span>OPERATIONAL MODULES</span><h3>Dedicated controls</h3><p>Mint / burn · escrow<br>Waterfall · migration</p></div></div>
+          <div class="flow"><div><span>INSTITUTIONAL ACCESS</span><h3>API gateway</h3><p><code>PROTOCOL_STACK=v2</code><br> Configured V2 addresses</p></div><span class="connector" aria-hidden="true"></span><div class="flow-core"><span>MODULAR ACCOUNTING</span><h3>TokenLedgerV2</h3><p>Scoped controllers<br> Composite transfer policy</p></div><span class="connector" aria-hidden="true"></span><div><span>OPERATIONAL MODULES</span><h3>Dedicated controls</h3><p>Mint / burn · escrow<br> Waterfall · migration</p></div></div>
           <div class="stack-caption"><span class="tag blue">PARALLEL TRACK</span><p>Deploy with <code>make deploy-local-v2</code>. WalletRegistry and ConditionalPayments remain v1-only.</p><a href="https://github.com/CodeDriveRepeat/CentralBank/blob/main/docs/smart-contracts-architecture.md">Read contract architecture</a></div>
         </div>
       </div>
     </div></section>
     <section class="section wrap profile-section">
-      <div><p class="eyebrow">PROTOCOL ≠ DENOMINATION</p><h2>CBDT is the asset model.<br>A profile supplies context.</h2><p class="section-text">Central Bank Digital Token is a generic technical asset. The initial <code>eurosystem-reference</code> profile exercises EUR-denominated policy concepts without hard-coding them into the core.</p><a class="text-link" href="https://github.com/CodeDriveRepeat/CentralBank/tree/main/profiles">Inspect deployment profiles</a></div>
+      <div><p class="eyebrow">PROTOCOL ≠ DENOMINATION</p><h2>CBDT is the asset model.<br> A profile supplies context.</h2><p class="section-text">Central Bank Digital Token is a generic technical asset. The initial <code>eurosystem-reference</code> profile exercises EUR-denominated policy concepts without hard-coding them into the core.</p><a class="text-link" href="https://github.com/CodeDriveRepeat/CentralBank/tree/main/profiles">Inspect deployment profiles</a></div>
       <div class="profile-card"><div class="card-heading"><span>REFERENCE PROFILE</span><span class="tag blue">EUR</span></div><h3>eurosystem-reference</h3><dl><div><dt>Protocol token</dt><dd>CBDT</dd></div><div><dt>Minor unit</dt><dd>cent · 2 decimals</dd></div><div><dt>Holding limits</dt><dd>Enabled</dd></div><div><dt>Waterfall controls</dt><dd>Enabled</dd></div><div><dt>Policy modules</dt><dd>Sanctions / emergency</dd></div></dl><p>A reference artifact with API coherence checks. Deeper runtime profile loading remains open.</p></div>
     </section>
     <section class="section wrap status-section" id="status">
