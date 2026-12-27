@@ -6,7 +6,7 @@ CentralBank is a modular reference platform for issuing, governing, transferring
 
 The generic asset is the **Central Bank Digital Token (CBDT)**. CBDT is a technical protocol asset, not a currency, stablecoin or claim of central-bank issuance.
 
-> **Current status: modular-only reference candidate; fresh acceptance pending.** The sole supported implementation is the modular ledger and controllers. [Requirements](docs/mvp-requirements.md), [acceptance cases](docs/mvp-acceptance.md) and [current cutover evidence](docs/modular-cutover-evidence-2026-12-27.md) define the release gate. Historical monolithic-lab acceptance does not establish acceptance of this candidate. CentralBank is not production financial infrastructure.
+> **Current status: accepted isolated modular-only reference MVP.** The sole supported implementation is the modular ledger and controllers. [Requirements](docs/mvp-requirements.md), [acceptance cases](docs/mvp-acceptance.md) and [current cutover evidence](docs/modular-cutover-evidence-2026-12-27.md) define the release gate. Current acceptance is based on fresh modular evidence; the prior research record remains historical. CentralBank is not production financial infrastructure.
 
 ## One modular implementation
 

@@ -1,6 +1,6 @@
 # CentralBank modular reference MVP plan
 
-Status: **candidate; fresh acceptance pending**. [CB-MVP-01–14 and CB-MOD-01–06](mvp-requirements.md) own scope; [acceptance cases](mvp-acceptance.md) own proof and [current evidence](modular-cutover-evidence-2026-12-27.md) owns the decision. Historical monolithic acceptance is not current acceptance.
+Status: **accepted isolated modular-only reference MVP**. [CB-MVP-01–14 and CB-MOD-01–06](mvp-requirements.md) own scope; [acceptance cases](mvp-acceptance.md) own proof and [current evidence](modular-cutover-evidence-2026-12-27.md) owns the decision. Historical monolithic acceptance is not current acceptance.
 
 | Workstream | Requirements | Required closure |
 | --- | --- | --- |

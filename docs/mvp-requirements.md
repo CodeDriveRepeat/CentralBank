@@ -1,6 +1,6 @@
 # Institutional reference MVP requirements
 
-Status: **modular-only candidate; fresh acceptance pending**. These requirements preserve the complete institutional reference MVP functionality across the research cutover. [Acceptance cases](mvp-acceptance.md) define proof; [the plan](mvp-plan.md) sequences delivery. The [current evidence record](modular-cutover-evidence-2026-12-27.md) owns the candidate decision. Earlier [monolithic-lab evidence](mvp-evidence-2026-12-27.md) is historical, not acceptance of this implementation.
+Status: **accepted isolated modular-only reference MVP**. These requirements preserve the complete institutional reference MVP functionality across the research cutover. [Acceptance cases](mvp-acceptance.md) define proof; [the plan](mvp-plan.md) sequences delivery. The [current evidence record](modular-cutover-evidence-2026-12-27.md) owns the candidate decision. Earlier [monolithic-lab evidence](mvp-evidence-2026-12-27.md) is historical, not acceptance of this implementation.
 
 The boundary includes the sole modular ledger/controllers, WalletRegistry and ConditionalPayments, mounted institutional gateway, SDK, dashboard and reconciliation tooling. Use fresh disposable identities and valueless loopback-lab tokens. There is no selectable old contract stack, compatibility deployment or required retained-data migration. `/api/v1` remains the HTTP API version.
 

@@ -1,6 +1,6 @@
 # Reference MVP demo procedure (sole modular ledger)
 
-This procedure supports [CB-MVP and CB-MOD requirements](mvp-requirements.md) and [acceptance](mvp-acceptance.md). The [current modular evidence](modular-cutover-evidence-2026-12-27.md) is pending; historical monolithic acceptance cannot populate these results. Do not mark all requirements passed from a script's exit code alone.
+This procedure supports [CB-MVP and CB-MOD requirements](mvp-requirements.md) and [acceptance](mvp-acceptance.md). The [current modular evidence](modular-cutover-evidence-2026-12-27.md) records acceptance of the modular cutover; historical monolithic acceptance does not populate these results. Do not mark all requirements passed from a script's exit code alone.
 
 Use an isolated disposable loopback lab, not production credentials or funds. Prerequisites: compatible Node/npm, Foundry (`forge`, `cast`, `anvil`), curl, declared contract submodule and installed API dependencies. Record versions, candidate SHA and dirty state. Keep generated environments and keys untracked.
 

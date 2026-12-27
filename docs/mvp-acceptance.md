@@ -1,6 +1,6 @@
 # Reference MVP acceptance
 
-Status: **modular-only candidate; fresh acceptance pending**; see [current evidence](modular-cutover-evidence-2026-12-27.md). This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
+Status: **accepted isolated modular-only reference MVP**; see [current evidence](modular-cutover-evidence-2026-12-27.md). This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
 
 ## Required evidence record
 
