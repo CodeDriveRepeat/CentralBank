@@ -2,55 +2,58 @@ name: Emergency Controls CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - 'api/**'
+      - '.github/workflows/emergency-controls-ci.yml'
   pull_request:
-    branches: [ main ]
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - 'api/**'
+      - '.github/workflows/emergency-controls-ci.yml'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  contract-tests:
-    name: CentralBank Controls (Foundry)
+  contract-controls:
+    name: Contract freeze, pause and escrow regressions
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.7.1
-
-      - name: Run Foundry Tests
+      - name: Run v1 and v2 control regressions
         working-directory: contracts
-        run: forge test --match-path test/CentralBankControls.t.sol -vvv
+        run: forge test --match-contract 'CentralBankControlsTest|SanctionsEmergencyV2Test|EscrowAccountingHardeningTest' -vvv
 
-  api-integration-tests:
-    name: Emergency Actions Integration (API)
+  gateway-controls:
+    name: Mounted gateway security and audit regressions
     runs-on: ubuntu-latest
-    needs: contract-tests
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22.24.0'
+          cache: npm
           cache-dependency-path: api/package-lock.json
-
-      - name: Install Dependencies
+      - name: Install locked gateway dependencies
         working-directory: api
         run: npm ci
-
-      - name: Run Emergency Integration Tests
+      - name: Build gateway
         working-directory: api
-        run: npm test test/emergency.test.ts
-        env:
-          NODE_ENV: test
-          BLOCKCHAIN_RPC_URL: http://localhost:8545
-          BLOCKCHAIN_CHAIN_ID: 31337
-          CONTRACT_PERMISSIONING: 0x5FbDB2315678afecb367f032d93F642f64180aa3
-          CONTRACT_WALLET_REGISTRY: 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
-          CONTRACT_DIGITAL_TOKEN: 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
-          CONTRACT_CONDITIONAL_PAYMENTS: 0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9
-          JWT_SECRET: ci-test-secret-key-min-32-characters-long
+        run: npm run build
+      - name: Run active authorization, lifecycle, replay, custody and audit regressions
+        working-directory: api
+        run: npm test -- --run test/gateway-security-regression.test.ts test/request-signature-regression.test.ts test/mtls.test.ts test/payer-custody.test.ts test/audit-governance.test.ts test/audit-middleware.test.ts
