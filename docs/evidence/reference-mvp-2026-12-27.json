@@ -97,5 +97,11 @@
     "independent external audit"
   ],
   "hosted_ci": "not yet verified at local acceptance",
-  "owned_process_cleanup": "preview/API sessions stopped; Anvil PID 3077293 confirmed stopped"
+  "owned_process_cleanup": "preview/API sessions stopped; Anvil PID 3077293 confirmed stopped",
+  "release_hardening": {
+    "sdk_vite": "8.3.8 explicit test dependency; isolated npm ci/build and 7 tests passed",
+    "api_semver": "7.8.6; compatible advisory patch; npm ci/build and 97 API tests passed with 16 accounted skips",
+    "latest_api_log": "/tmp/centralbank-api-security-patch.log",
+    "final_revision_hosted_checks": "https://github.com/CodeDriveRepeat/CentralBank/pull/89/checks"
+  }
 }

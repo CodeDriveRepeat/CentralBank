@@ -27,6 +27,12 @@ All rows below pass within the explicitly isolated reference scope. Evidence com
 | CB-MVP-13 | **PASS.** Audit query tests verify actual correlation/summary totals, pagination, permissions, missing files and explicit corrupt/I/O/scan-cap failures. Three middleware regressions verify bounded correlation and correct success/failure outcomes. Final live script queried its actual correlated **401 failure**, rejected nonadmin reads with **403**, and replaced an oversized correlation header with a UUID. Audit remains a local file, not distributed append-only retention. |
 | CB-MVP-14 | **PASS for local reference acceptance.** Stable SHALL requirements, Given/When/Then cases, this matrix, exact implementation SHA, sanitized receipt/deployment manifest, skip accounting and remaining production gates are retained. Hosted CI is a separate proof level and was not assumed green from these local results. Public status must retain this qualification. |
 
+## Release hardening follow-up
+
+A fresh isolated SDK checkout exposed an undeclared test-runner dependency masked by the full repository install. The SDK now declares Vite 8.3.8 explicitly; clean isolated installs, all build formats and seven normal tests passed with the live case explicitly gated. Package workflows use committed lockfiles and install the gateway schema-test prerequisite.
+
+The API runtime dependency `semver` was updated from 7.8.5 to patched 7.8.6 for the remaining moderate range-parser ReDoS advisory (Dependabot alert 445). The compatible three-field lockfile update passed a clean install, TypeScript build and 97 API tests (16 skips accounted for above). These release/build follow-ups are distinguished from the original behavior-implementation SHA; hosted validation is attached to PR #89 for the final revision.
+
 ## Commands and artifact ledger
 
 Use the documented toolchain on PATH. From the indicated directory, the final commands returned exit 0:
