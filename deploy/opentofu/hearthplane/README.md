@@ -1,6 +1,6 @@
 # CentralBank on Hearthplane with OpenTofu
 
-Run the v1 reference MVP in a dedicated Ubuntu amd64 VM managed by Hearthplane's OpenTofu provider **0.7.0**. The VM runs the ledger, gateway and operator dashboard as the unprivileged `centralbank` user. It uses 4 vCPUs, 8 GiB RAM and a 40 GiB disk; host admission reserves an 80 GiB disk budget for the image, copies and build. The isolated project subnet is `10.244.92.0/24`; choose a separate workspace/host if that subnet is already in use.
+Run the v1 reference MVP in a dedicated Ubuntu amd64 VM managed by Hearthplane's OpenTofu provider **0.7.0**. The VM runs the ledger, gateway and operator dashboard as the unprivileged `centralbank` user. It uses 4 vCPUs, 8 GiB RAM and a 40 GiB disk; host admission reserves an 80 GiB disk budget for the image, copies and build. The isolated project subnet is `10.244.92.0/24`. This recipe defines one lab per host; do not apply another workspace with the same network and resource names. If that subnet overlaps an existing project, LAN or VPN, use a separate host or review a private module copy with coordinated subnet/address changes before planning.
 
 This is a development lab with public Anvil accounts and demonstration institution identities. It is not production financial infrastructure. RPC, gateway and dashboard listen only on guest loopback. Access the dashboard through SSH; never forward them to a LAN or public interface.
 
@@ -23,7 +23,7 @@ tofu plan -detailed-exitcode
 
 Keep the workspace, SSH key, lockfile and state private. The provider session comes from Cloud Shell environment variables, not HCL. No real keys or operator credentials are inputs. Installation requires outbound HTTPS to GitHub, Ubuntu package repositories, nodejs.org, the npm registry and Solidity compiler distribution. The running lab uses local services and checked-in reference parameters. Initial source builds can take longer with software emulation.
 
-The sample pins both this module and the deployed source to a reviewed full CentralBank commit. Source or image changes require VM replacement, which `prevent_destroy` blocks. Deploy a separate lab for upgrades; do not remove the protection to upgrade a populated ledger. The resource names and subnet intentionally describe one lab per workspace/host.
+The sample pins both this module and the deployed source to a reviewed full CentralBank commit. Source or image changes require VM replacement, which `prevent_destroy` blocks. Use a separate workspace and host for upgrades with this fixed-name recipe; do not remove the protection to upgrade a populated ledger. The resource names and subnet intentionally describe one lab per workspace/host.
 
 For a standalone workspace, configure `provider "hearthplane" {}` and use this directory as a module. Set `source_revision` to the same full commit as the module's Git `ref`, plus `ssh_public_key`, `image_url`, `image_sha256` and `accelerator`. Use Hearthplane's prepared OpenTofu and local provider mirror; the provider is not claimed to be published in the public registry.
 
@@ -39,6 +39,8 @@ Verify the guest's SSH host identity before accepting a new host key. Open `http
 
 ## Restart, inspect and retain data
 
+If apply fails before producing SSH outputs, open this VM’s **Connect** console in Hearthplane to inspect it. Keep the disk/state and do not rerun the installer against retained lab data.
+
 Inside this dedicated guest:
 
 ```sh
@@ -51,7 +53,7 @@ sudo systemctl restart centralbank-lab.target
 
 For a consistent cold backup, stop `centralbank-lab.target` first, confirm its services are inactive and the snapshot exists, then preserve the entire VM through Hearthplane's stopped-VM disk workflow. Keep the infrastructure workspace and original guest/SSH identity with a protected independent backup. A snapshot interval is not durable transaction storage; crashes can lose recent changes, and API idempotency/key/replay state remains process-local. Restoring a disk does not establish distributed or production recovery.
 
-The VM is protected against automatic destroy/replacement. To permanently remove a disposable lab, shut it down, explicitly review and remove its `prevent_destroy` protection, inspect a saved destroy plan, then apply it. This deletes its VM-owned disk and all lab data. If readiness prevents a destroy plan, `tofu plan -destroy -refresh=false` skips the unavailable health check; inspect every deletion before applying. Never remove state to conceal a failed operation or delete unrelated Hearthplane resources.
+The VM is protected against automatic destroy/replacement while its resource declaration remains present. Removing the entire module from configuration also removes that protection. To deliberately destroy a disposable lab, shut it down, copy the pinned module into a private local directory, change only the wrapper module source to that directory and run `tofu init`. Keep the module/resource names and state unchanged. Explicitly remove the copied VM resource’s `prevent_destroy` protection, inspect a saved destroy plan, then apply it. This deletes its VM-owned disk and all lab data. If readiness prevents a destroy plan, `tofu plan -destroy -refresh=false` skips the unavailable health check; inspect every deletion before applying. Never remove state to conceal a failed operation or delete unrelated Hearthplane resources.
 
 ## Acceptance requirements
 
