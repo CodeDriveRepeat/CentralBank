@@ -10,7 +10,6 @@ contract WaterfallControllerV2 {
     address public immutable governance;
     address public operatorAuthority;
 
-    mapping(address => address) public linkedSettlementAccount;
     mapping(bytes32 => bool) public usedOperationDigests;
 
     event OperatorAuthorityUpdated(address indexed previousAuthority, address indexed newAuthority);
@@ -22,11 +21,7 @@ contract WaterfallControllerV2 {
         uint256 walletAmount,
         uint256 sweptAmount
     );
-    event ReverseWaterfallExecuted(
-        address indexed settlementAccount,
-        address indexed wallet,
-        uint256 amount
-    );
+    event ReverseWaterfallExecuted(address indexed settlementAccount, address indexed wallet, uint256 amount);
 
     error Unauthorized();
     error ZeroAddress();
@@ -71,8 +66,25 @@ contract WaterfallControllerV2 {
 
     function linkSettlementAccount(address wallet, address settlementAccount) external onlyGovernance {
         if (wallet == address(0) || settlementAccount == address(0)) revert ZeroAddress();
-        linkedSettlementAccount[wallet] = settlementAccount;
+        holdingPolicy.walletRegistry().updateLinkedBankAccount(wallet, settlementAccount);
         emit SettlementAccountLinked(wallet, settlementAccount);
+    }
+
+    function linkedSettlementAccount(address wallet) public view returns (address) {
+        IWalletRegistry registry = holdingPolicy.walletRegistry();
+        if (!registry.isRegistered(wallet) || !registry.isActive(wallet)) revert NoSettlementAccount();
+        address bank = registry.getWalletInfo(wallet).linkedBankAccount;
+        if (
+            bank == address(0) || !registry.isRegistered(bank) || !registry.isActive(bank)
+                || registry.getWalletInfo(bank).walletType != IWalletRegistry.WalletType.BANK
+        ) revert NoSettlementAccount();
+        return bank;
+    }
+
+    function routeTransfer(address wallet, uint256 amount) external view returns (address settlement, uint256 swept) {
+        uint256 capacity = holdingPolicy.availableCapacity(wallet);
+        if (amount <= capacity) return (address(0), 0);
+        return (linkedSettlementAccount(wallet), amount - capacity);
     }
 
     function executeWaterfall(address source, address wallet, uint256 amount, bytes32 clientKey)
@@ -83,7 +95,7 @@ contract WaterfallControllerV2 {
         if (source == address(0) || wallet == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
 
-        address settlementAccount = linkedSettlementAccount[wallet];
+        address settlementAccount = linkedSettlementAccount(wallet);
         if (settlementAccount == address(0)) revert NoSettlementAccount();
 
         bytes32 digest = _operationDigest(keccak256("WATERFALL"), source, wallet, amount, clientKey);
@@ -107,16 +119,15 @@ contract WaterfallControllerV2 {
         if (wallet == address(0)) revert ZeroAddress();
         if (requestedAmount == 0) revert InvalidAmount();
 
-        address settlementAccount = linkedSettlementAccount[wallet];
+        address settlementAccount = linkedSettlementAccount(wallet);
         if (settlementAccount == address(0)) revert NoSettlementAccount();
 
         uint256 capacity = holdingPolicy.availableCapacity(wallet);
         if (capacity == 0) revert NoAvailableCapacity();
         transferredAmount = capacity >= requestedAmount ? requestedAmount : capacity;
 
-        bytes32 digest = _operationDigest(
-            keccak256("REVERSE_WATERFALL"), settlementAccount, wallet, transferredAmount, clientKey
-        );
+        bytes32 digest =
+            _operationDigest(keccak256("REVERSE_WATERFALL"), settlementAccount, wallet, transferredAmount, clientKey);
         _consumeOperation(digest);
 
         ledger.controllerMove(settlementAccount, wallet, transferredAmount);
@@ -125,7 +136,7 @@ contract WaterfallControllerV2 {
 
     /**
      * @notice Sweep wallet balance above its holding limit to the linked settlement account.
-     * @dev Preserves the v1 DigitalToken.executeWaterfall(wallet) gateway semantics on Protocol v2.
+     * @dev Uses the registry as the sole settlement-link and holding-limit source.
      */
     function executeOverflowSweep(address wallet, bytes32 clientKey)
         external
@@ -134,7 +145,7 @@ contract WaterfallControllerV2 {
     {
         if (wallet == address(0)) revert ZeroAddress();
 
-        address settlementAccount = linkedSettlementAccount[wallet];
+        address settlementAccount = linkedSettlementAccount(wallet);
         if (settlementAccount == address(0)) revert NoSettlementAccount();
         if (holdingPolicy.exemptAccounts(wallet)) {
             return 0;
@@ -151,7 +162,8 @@ contract WaterfallControllerV2 {
         }
 
         sweptAmount = balance - limit;
-        bytes32 digest = _operationDigest(keccak256("OVERFLOW_SWEEP"), wallet, settlementAccount, sweptAmount, clientKey);
+        bytes32 digest =
+            _operationDigest(keccak256("OVERFLOW_SWEEP"), wallet, settlementAccount, sweptAmount, clientKey);
         _consumeOperation(digest);
 
         ledger.controllerMove(wallet, settlementAccount, sweptAmount);
@@ -163,13 +175,11 @@ contract WaterfallControllerV2 {
         usedOperationDigests[digest] = true;
     }
 
-    function _operationDigest(
-        bytes32 operationType,
-        address source,
-        address target,
-        uint256 amount,
-        bytes32 clientKey
-    ) internal view returns (bytes32) {
+    function _operationDigest(bytes32 operationType, address source, address target, uint256 amount, bytes32 clientKey)
+        internal
+        view
+        returns (bytes32)
+    {
         return keccak256(
             abi.encode(block.chainid, address(this), operationType, msg.sender, source, target, amount, clientKey)
         );

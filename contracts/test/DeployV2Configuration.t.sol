@@ -15,4 +15,13 @@ contract DeployV2ConfigurationTest is Test {
         vm.expectRevert("emergency authority must differ from governance");
         script.run();
     }
+
+    function test_CoreModuleCannotBeDisabledBeforeBroadcast() public {
+        vm.setEnv("ENABLE_SANCTIONS", "false");
+        DeployCentralBankV2 script = new DeployCentralBankV2();
+        vm.expectRevert("core modules cannot be disabled");
+        script.run();
+        assertEq(address(script.ledger()), address(0));
+        vm.setEnv("ENABLE_SANCTIONS", "true");
+    }
 }

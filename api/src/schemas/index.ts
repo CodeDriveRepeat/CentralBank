@@ -32,20 +32,20 @@ export const escrowFundsSchema = z.object({
   amount,
   legalBasis: z.string().min(1).max(256),
   expiry: z.number().int().min(0),
-  beneficiary: ethereumAddress.optional(),
+  beneficiary: ethereumAddress,
   documentHash: bytes32.optional(),
-  idempotencyKey: z.string().uuid().optional(),
+  idempotencyKey: z.string().uuid(),
 }).strict();
 export const releaseEscrowedFundsSchema = z.object({
   account: ethereumAddress,
   to: ethereumAddress,
-  escrowId: bytes32.optional(),
-  idempotencyKey: z.string().uuid().optional(),
+  escrowId: bytes32,
+  idempotencyKey: z.string().uuid(),
 }).strict();
 export const burnEscrowedFundsSchema = z.object({
   account: ethereumAddress,
-  escrowId: bytes32.optional(),
-  idempotencyKey: z.string().uuid().optional(),
+  escrowId: bytes32,
+  idempotencyKey: z.string().uuid(),
 }).strict();
 export const accountParamSchema = z.object({ account: ethereumAddress }).strict();
 export const escrowIdParamSchema = z.object({ escrowId: bytes32 }).strict();

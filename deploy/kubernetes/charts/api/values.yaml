@@ -25,26 +25,23 @@ env:
   PARAMETERS_FILE: "/config/parameters.json"
   PROFILE_FILE: "/config/eurosystem-reference.json"
   # Contract addresses are injected after forge deploy (see scripts/lab-mvp-smoke).
-  PROTOCOL_STACK: "v1"
   CONTRACT_PERMISSIONING: ""
   CONTRACT_WALLET_REGISTRY: ""
-  CONTRACT_DIGITAL_TOKEN: ""
+  CONTRACT_TOKEN_LEDGER: ""
   CONTRACT_CONDITIONAL_PAYMENTS: ""
-  # Protocol v2 addresses (required when PROTOCOL_STACK=v2; see scripts/lab-mvp-smoke-v2).
-  CONTRACT_TOKEN_LEDGER_V2: ""
-  CONTRACT_MINT_BURN_CONTROLLER_V2: ""
-  CONTRACT_ESCROW_CONTROLLER_V2: ""
-  CONTRACT_WATERFALL_CONTROLLER_V2: ""
-  CONTRACT_SANCTIONS_POLICY_V2: ""
-  CONTRACT_EMERGENCY_POLICY_V2: ""
-  CONTRACT_HOLDING_LIMIT_POLICY_V2: ""
+  CONTRACT_MINT_BURN_CONTROLLER: ""
+  CONTRACT_ESCROW_CONTROLLER: ""
+  CONTRACT_WATERFALL_CONTROLLER: ""
+  CONTRACT_SANCTIONS_POLICY: ""
+  CONTRACT_EMERGENCY_POLICY: ""
+  CONTRACT_HOLDING_LIMIT_POLICY: ""
 
 secrets:
   # Create secret `centralbank-api-secrets` with these keys before install.
   name: centralbank-api-secrets
   jwtSecretKey: JWT_SECRET
   operatorPrivateKeyKey: BLOCKCHAIN_OPERATOR_PRIVATE_KEY
-  # Optional: set for PROTOCOL_STACK=v2 pause / dual-control unpause.
+  # Separate emergency authority used for pause and dual-control confirmation.
   emergencyPrivateKeyKey: BLOCKCHAIN_EMERGENCY_PRIVATE_KEY
 
 configMaps:

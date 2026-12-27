@@ -1,4 +1,4 @@
-// Supplemental reference-MVP acceptance against the isolated, deployed v1 gateway.
+// Supplemental reference-MVP acceptance against the isolated, deployed modular gateway.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -21,7 +21,7 @@ assert.equal((await provider.getNetwork()).chainId, 31337n);
 const payer = Wallet.createRandom().connect(provider);
 const payee = Wallet.createRandom().connect(provider);
 const bank = Wallet.createRandom().address;
-const funder = await provider.getSigner(1);
+const funder = await provider.getSigner(5);
 await (await funder.sendTransaction({ to: payer.address, value: parseEther('1') })).wait();
 const token = new Interface(['function transfer(address,uint256) returns (bool)']);
 async function api(path, key, body, expected = 200, bearer) {
@@ -37,7 +37,7 @@ async function api(path, key, body, expected = 200, bearer) {
 const balance = async address => BigInt((await api('/transfers/balance/' + address, 'demo-bank-key')).balance);
 const supply = async () => BigInt((await api('/transfers/total-supply', 'demo-bank-key')).totalSupply);
 async function signedTransfer(amount) {
-  return payer.signTransaction(await payer.populateTransaction({ to: env.CONTRACT_DIGITAL_TOKEN, data: token.encodeFunctionData('transfer', [payee.address, amount]), gasLimit: 300000n }));
+  return payer.signTransaction(await payer.populateTransaction({ to: env.CONTRACT_TOKEN_LEDGER, data: token.encodeFunctionData('transfer', [payee.address, amount]), gasLimit: 300000n }));
 }
 for (const [wallet, walletType, linkedBankAccount] of [[bank, 'BANK'], [payer.address, 'INDIVIDUAL', bank], [payee.address, 'INDIVIDUAL', bank]]) {
   await api('/wallets', 'demo-psp-key', { wallet, walletType, ...(linkedBankAccount ? { linkedBankAccount } : {}), kycHash: keccak256(toUtf8Bytes(randomUUID())), idempotencyKey: randomUUID() }, 201);
@@ -70,7 +70,12 @@ assert.equal((await api('/admin/system/status', 'demo-ecb-key')).token.isPaused,
 await api('/transfers', 'demo-bank-key', { ...payload, idempotencyKey: randomUUID(), signedTransaction: await signedTransfer(100) }, 500);
 assert.equal(await balance(payer.address), 4900n);
 assert.equal(await supply(), initialSupply);
-await api('/admin/system/unpause', 'demo-ecb-key', {});
+await api('/transfers/mint', 'demo-ecb-key', { to: payer.address, amount: 1, justification: 'Paused issuance rejection', idempotencyKey: randomUUID() }, 500);
+await api('/transfers/burn', 'demo-ecb-key', { from: payer.address, amount: 1, idempotencyKey: randomUUID() }, 500);
+assert.equal(await balance(payer.address), 4900n);
+assert.equal(await supply(), initialSupply);
+await api('/admin/system/propose-unpause', 'demo-ecb-key', {});
+await api('/admin/system/confirm-unpause', 'demo-ecb-key', {});
 await api('/transfers', 'demo-bank-key', { ...payload, idempotencyKey: randomUUID(), signedTransaction: await signedTransfer(100) }, 201);
 assert.equal(await balance(payer.address), 4800n);
 assert.equal(await balance(payee.address), 200n);
@@ -98,5 +103,5 @@ assert.match(oversized.headers.get('X-Correlation-Id'), /^[0-9a-f-]{36}$/);
 await oversized.text();
 await api('/audit/transactions/' + correlation, 'demo-bank-key', undefined, 403);
 console.log('PASS CB-MVP-09/13: registered JWT revocation and correlated real rejection audit');
-console.log(JSON.stringify({ status: 'PASS', chainId: '31337', token: env.CONTRACT_DIGITAL_TOKEN, registeredWallets: [bank, payer.address, payee.address], transferTx: receipt.txHash, correlation, timestamp: new Date().toISOString() }));
+console.log(JSON.stringify({ status: 'PASS', chainId: '31337', token: env.CONTRACT_TOKEN_LEDGER, registeredWallets: [bank, payer.address, payee.address], transferTx: receipt.txHash, correlation, timestamp: new Date().toISOString() }));
 provider.destroy();

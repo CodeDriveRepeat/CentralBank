@@ -18,7 +18,7 @@ CentralBank separates generic protocol documentation from jurisdiction-specific 
 | [`../AGENTS.md`](../AGENTS.md) | Agent-facing repo map, wiring status, and working rules |
 | [`../.github/copilot-instructions.md`](../.github/copilot-instructions.md) | Copilot policy anchors and implementation constraints |
 | [`canonical-naming.md`](canonical-naming.md) | Authoritative CentralBank/CBDT terminology and naming rules |
-| [`smart-contracts-architecture.md`](smart-contracts-architecture.md) | Smart-contract architecture, deploy paths, and remaining V2 gaps |
+| [`smart-contracts-architecture.md`](smart-contracts-architecture.md) | Sole modular ledger, controller wiring and production limits |
 | [`architecture/adr-004-centralbank-cbdt-naming.md`](architecture/adr-004-centralbank-cbdt-naming.md) | Decision record for the CentralBank/CBDT refactor |
 | [`central-bank-pilot-plan.md`](central-bank-pilot-plan.md) | Pilot-planning guidance |
 | [`offline-payments-architecture.md`](offline-payments-architecture.md) | Offline-payment architecture and constraints |
@@ -35,7 +35,7 @@ CentralBank separates generic protocol documentation from jurisdiction-specific 
 | Platform | **CentralBank** |
 | Protocol | **CentralBank Digital Token Protocol** |
 | Generic protocol token | **Central Bank Digital Token (CBDT)** |
-| Core token contract | `DigitalToken` |
+| Core token contract | `TokenLedgerV2` |
 | Initial profile | `eurosystem-reference` |
 | Initial profile denomination | EUR |
 

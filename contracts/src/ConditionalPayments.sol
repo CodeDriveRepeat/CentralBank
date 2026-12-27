@@ -2,7 +2,7 @@
 pragma solidity ^0.8.20;
 
 import "./interfaces/IConditionalPayments.sol";
-import "./interfaces/IDigitalToken.sol";
+import "./v2/interfaces/ITokenLedgerV2.sol";
 import "./Permissioning.sol";
 
 /**
@@ -12,7 +12,7 @@ import "./Permissioning.sol";
  *      Funds remain fungible; only release from escrow is conditional.
  */
 contract ConditionalPayments is IConditionalPayments {
-    IDigitalToken public immutable token;
+    ITokenLedgerV2 public immutable token;
     Permissioning public immutable permissioning;
 
     mapping(bytes32 => ConditionalPayment) private _payments;
@@ -73,7 +73,7 @@ contract ConditionalPayments is IConditionalPayments {
 
     constructor(address _token, address _permissioning) {
         if (_token == address(0) || _permissioning == address(0)) revert ZeroAddress();
-        token = IDigitalToken(_token);
+        token = ITokenLedgerV2(_token);
         permissioning = Permissioning(_permissioning);
     }
 

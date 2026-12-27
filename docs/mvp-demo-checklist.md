@@ -1,6 +1,6 @@
-# Reference MVP demo procedure (v1)
+# Reference MVP demo procedure (sole modular ledger)
 
-This procedure supports [the requirements](mvp-requirements.md) and [acceptance matrix](mvp-acceptance.md). Each new candidate requires its own recorded results; the [2026-12-27 reference-MVP acceptance](mvp-evidence-2026-12-27.md) identifies the accepted implementation. Do not mark every requirement passed after one script returns zero.
+This procedure supports [CB-MVP and CB-MOD requirements](mvp-requirements.md) and [acceptance](mvp-acceptance.md). The [current modular evidence](modular-cutover-evidence-2026-12-27.md) is pending; historical monolithic acceptance cannot populate these results. Do not mark all requirements passed from a script's exit code alone.
 
 Use an isolated disposable loopback lab, not production credentials or funds. Prerequisites: compatible Node/npm, Foundry (`forge`, `cast`, `anvil`), curl, declared contract submodule and installed API dependencies. Record versions, candidate SHA and dirty state. Keep generated environments and keys untracked.
 
@@ -11,7 +11,7 @@ git submodule update --init --recursive
 KEEP_ANVIL=1 ./scripts/lab-mvp-smoke.sh
 ```
 
-The smoke deploys v1 and writes `api/.env.lab`. In `api/`, copy that file to `.env` only in the disposable checkout, install/build as specified in acceptance, then start `npm run dev` in a retained session. `ALLOW_DEMO_IDENTITIES=true` is permitted only for this isolated lab. Keep the chain alive for the complete run.
+The sole smoke deploys `DeployCentralBankV2.s.sol:DeployLabEnvironmentV2` and writes `api/.env.lab`. In `api/`, copy that file to `.env` only in the disposable checkout, install/build as specified in acceptance, then start `npm run dev` in a retained session. `ALLOW_DEMO_IDENTITIES=true` is permitted only for this isolated lab. Keep the chain alive for the complete run.
 
 In another root shell:
 
@@ -28,7 +28,7 @@ Use the `.ps1` equivalents for a Windows lab and record that platform separately
 | Payer-signed transfer | 05 | Exact debit/credit and unchanged supply; unsigned/mismatch/replay rejection |
 | Waterfall | 06 | Linked destination and capacity/value conservation, invalid-link rejection |
 | Conditional payment | 07 | Create/read/condition-confirm/release lifecycle and exact custody/payout; invalid actor/condition and duplicate-completion rejection |
-| Freeze, pause, recovery | 08 | Transfers actually blocked while restricted with balances unchanged, then permitted after authorized recovery |
+| Freeze, pause, proposal and distinct-authority confirmation | 08, MOD-05 | Transfers blocked while restricted; global pause also blocks mint/burn with balances/supply unchanged; proposal stays paused; same/missing second authority fails; valid distinct authority restores transfer |
 | Identity, lifecycle and replay | 09 | Real route rejection plus focused inactive-authorizer and conflicting/concurrent request regressions |
 | Dashboard and SDK | 10, 11 | Mounted UI real success/error/unavailable behavior and actual SDK request execution; console logs/schema-only examples are insufficient |
 | Profile, reconciliation, audit | 12, 13 | Coherence and batch reports; actual operation-correlated audit events and failure/access tests |
@@ -38,4 +38,4 @@ The existing script exercises a useful subset; extend tests/state assertions for
 
 Stop the API and chain processes owned by this lab after evidence collection. Remove disposable generated secret files as normal local cleanup; never overwrite an existing developer environment without preserving it. Fill the acceptance record with PASS/FAIL/NOT RUN per case.
 
-V2 smoke is a separate validation track and cannot stand in for these v1 reference-MVP cases. No run constitutes production readiness or central-bank affiliation.
+There is no separate old-stack smoke or fallback. HTTP `/api/v1` is retained as the API version. Case escrow must additionally satisfy CB-MOD-04 with immutable beneficiary, explicit case IDs and no duplicate payout. Fresh environments must contain all ten canonical addresses and no stack selector; verify `implementation: "modular"`. No run constitutes production readiness, Windows qualification or central-bank affiliation.

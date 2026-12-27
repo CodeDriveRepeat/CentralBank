@@ -1,5 +1,7 @@
 # ADR-004: CentralBank platform and generic CBDT identity
 
+> Historical decision record: retained for provenance. Any monolithic coexistence, old deployment support, live-data migration or core-token naming assumptions are superseded by the [sole modular implementation](../smart-contracts-architecture.md) and [current candidate evidence](../modular-cutover-evidence-2026-12-27.md). Original decision text follows unchanged.
+
 - Status: Accepted
 - Date: 2026-09-07
 

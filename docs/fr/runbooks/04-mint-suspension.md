@@ -1,5 +1,7 @@
 # Guide opérationnel 04 : Suspension d'urgence de l'émission
 
+> Historical translation: its former control/deployment commands are superseded. Do not execute them as current instructions; use the [current modular runbook](../../runbooks/04-mint-suspension.md) for issuance pause and distinct-authority recovery. Original translated text is retained below for provenance.
+
 ## Objectif
 
 Suspendre la création de nouveaux **CBDT (Central Bank Digital Token)** lorsque l'intégrité monétaire est menacée par une émission non autorisée, un écart de réconciliation de l'offre, une compromission de clé de signature, une vulnérabilité de contrat intelligent ou un autre incident majeur.

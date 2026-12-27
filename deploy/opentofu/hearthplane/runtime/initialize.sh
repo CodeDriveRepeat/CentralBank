@@ -24,7 +24,7 @@ done
 
 verify_contracts() {
   local env_file="$1" key address code
-  for key in CONTRACT_PERMISSIONING CONTRACT_WALLET_REGISTRY CONTRACT_DIGITAL_TOKEN CONTRACT_CONDITIONAL_PAYMENTS; do
+  for key in CONTRACT_PERMISSIONING CONTRACT_WALLET_REGISTRY CONTRACT_CONDITIONAL_PAYMENTS CONTRACT_TOKEN_LEDGER CONTRACT_MINT_BURN_CONTROLLER CONTRACT_ESCROW_CONTROLLER CONTRACT_WATERFALL_CONTROLLER CONTRACT_SANCTIONS_POLICY CONTRACT_EMERGENCY_POLICY CONTRACT_HOLDING_LIMIT_POLICY; do
     address="$(sed -n "s/^${key}=//p" "$env_file")"
     [[ "$address" =~ ^0x[[:xdigit:]]{40}$ ]] || { echo "Invalid retained contract address: $key" >&2; return 1; }
     code="$(cast code "$address" --rpc-url "$rpc")"

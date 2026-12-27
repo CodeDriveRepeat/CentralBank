@@ -56,32 +56,26 @@ spec:
               value: {{ .Values.env.PARAMETERS_FILE | quote }}
             - name: PROFILE_FILE
               value: {{ .Values.env.PROFILE_FILE | quote }}
-            - name: PROTOCOL_STACK
-              value: {{ .Values.env.PROTOCOL_STACK | default "v1" | quote }}
             - name: CONTRACT_PERMISSIONING
               value: {{ required "env.CONTRACT_PERMISSIONING is required (set after forge deploy)" .Values.env.CONTRACT_PERMISSIONING | quote }}
             - name: CONTRACT_WALLET_REGISTRY
               value: {{ required "env.CONTRACT_WALLET_REGISTRY is required (set after forge deploy)" .Values.env.CONTRACT_WALLET_REGISTRY | quote }}
-            - name: CONTRACT_DIGITAL_TOKEN
-              value: {{ required "env.CONTRACT_DIGITAL_TOKEN is required (set after forge deploy)" .Values.env.CONTRACT_DIGITAL_TOKEN | quote }}
+            - name: CONTRACT_TOKEN_LEDGER
+              value: {{ required "env.CONTRACT_TOKEN_LEDGER is required (set after forge deploy)" .Values.env.CONTRACT_TOKEN_LEDGER | quote }}
             - name: CONTRACT_CONDITIONAL_PAYMENTS
               value: {{ required "env.CONTRACT_CONDITIONAL_PAYMENTS is required (set after forge deploy)" .Values.env.CONTRACT_CONDITIONAL_PAYMENTS | quote }}
-            {{- if eq (.Values.env.PROTOCOL_STACK | default "v1") "v2" }}
-            - name: CONTRACT_TOKEN_LEDGER_V2
-              value: {{ required "env.CONTRACT_TOKEN_LEDGER_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_TOKEN_LEDGER_V2 | quote }}
-            - name: CONTRACT_MINT_BURN_CONTROLLER_V2
-              value: {{ required "env.CONTRACT_MINT_BURN_CONTROLLER_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_MINT_BURN_CONTROLLER_V2 | quote }}
-            - name: CONTRACT_ESCROW_CONTROLLER_V2
-              value: {{ required "env.CONTRACT_ESCROW_CONTROLLER_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_ESCROW_CONTROLLER_V2 | quote }}
-            - name: CONTRACT_WATERFALL_CONTROLLER_V2
-              value: {{ required "env.CONTRACT_WATERFALL_CONTROLLER_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_WATERFALL_CONTROLLER_V2 | quote }}
-            - name: CONTRACT_SANCTIONS_POLICY_V2
-              value: {{ required "env.CONTRACT_SANCTIONS_POLICY_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_SANCTIONS_POLICY_V2 | quote }}
-            - name: CONTRACT_EMERGENCY_POLICY_V2
-              value: {{ required "env.CONTRACT_EMERGENCY_POLICY_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_EMERGENCY_POLICY_V2 | quote }}
-            - name: CONTRACT_HOLDING_LIMIT_POLICY_V2
-              value: {{ required "env.CONTRACT_HOLDING_LIMIT_POLICY_V2 is required when PROTOCOL_STACK=v2" .Values.env.CONTRACT_HOLDING_LIMIT_POLICY_V2 | quote }}
-            {{- end }}
+            - name: CONTRACT_MINT_BURN_CONTROLLER
+              value: {{ required "env.CONTRACT_MINT_BURN_CONTROLLER is required (set after forge deploy)" .Values.env.CONTRACT_MINT_BURN_CONTROLLER | quote }}
+            - name: CONTRACT_ESCROW_CONTROLLER
+              value: {{ required "env.CONTRACT_ESCROW_CONTROLLER is required (set after forge deploy)" .Values.env.CONTRACT_ESCROW_CONTROLLER | quote }}
+            - name: CONTRACT_WATERFALL_CONTROLLER
+              value: {{ required "env.CONTRACT_WATERFALL_CONTROLLER is required (set after forge deploy)" .Values.env.CONTRACT_WATERFALL_CONTROLLER | quote }}
+            - name: CONTRACT_SANCTIONS_POLICY
+              value: {{ required "env.CONTRACT_SANCTIONS_POLICY is required (set after forge deploy)" .Values.env.CONTRACT_SANCTIONS_POLICY | quote }}
+            - name: CONTRACT_EMERGENCY_POLICY
+              value: {{ required "env.CONTRACT_EMERGENCY_POLICY is required (set after forge deploy)" .Values.env.CONTRACT_EMERGENCY_POLICY | quote }}
+            - name: CONTRACT_HOLDING_LIMIT_POLICY
+              value: {{ required "env.CONTRACT_HOLDING_LIMIT_POLICY is required (set after forge deploy)" .Values.env.CONTRACT_HOLDING_LIMIT_POLICY | quote }}
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
@@ -92,14 +86,12 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.name }}
                   key: {{ .Values.secrets.operatorPrivateKeyKey }}
-            {{- if eq (.Values.env.PROTOCOL_STACK | default "v1") "v2" }}
             - name: BLOCKCHAIN_EMERGENCY_PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.secrets.name }}
                   key: {{ .Values.secrets.emergencyPrivateKeyKey }}
                   optional: true
-            {{- end }}
           ports:
             - name: http
               containerPort: 3000

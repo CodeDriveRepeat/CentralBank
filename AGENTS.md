@@ -19,18 +19,15 @@ Verify these against source before changing them; do not duplicate this table in
 
 | Area | Repository wiring |
 | --- | --- |
-| Default v1 path | `DigitalToken`, `Permissioning`, `WalletRegistry`, `ConditionalPayments`; `DeployCentralBank.s.sol` / `DeployLabEnvironment` |
-| Modular v2 | `TokenLedgerV2`, policies and controllers under `contracts/src/v2`; `DeployCentralBankV2.s.sol` / `DeployLabEnvironmentV2` |
-| V2 gateway cutover | `PROTOCOL_STACK=v2` plus configured V2 addresses; mint/burn, freeze, escrow, waterfall and pause |
-| V2 governance | `GovernedPermissioning` deployed when `SECOND_ADMIN_ADDRESS` is set; keyed V2 deployment requires `GOVERNANCE_ADDRESS` equal to deployer |
-| V2 exclusions | ConditionalPayments and WalletRegistry registration remain v1-only and must be rejected on v2 |
+| Sole implementation | `TokenLedgerV2`, `WalletRegistry`, `ConditionalPayments`, scoped policies/controllers; `DeployCentralBankV2.s.sol` / `DeployLabEnvironmentV2` |
+| Gateway wiring | Canonical `CONTRACT_TOKEN_LEDGER` and controller/registry/payment addresses; no runtime stack selector or legacy aliases |
+| Governance | Separate governance and emergency authorities; explicit propose/confirm unpause with distinct on-chain signers |
 | Migration | Balance Merkle claims; non-balance migration remains incomplete |
 | Profiles | `eurosystem-reference` artifact and API coherence checks; deeper runtime/deploy loading remains open |
-| CSP demo | `api/src/csp` is unmounted by `api/src/index.ts`; simulated actions are not gateway/ledger execution evidence |
 | Operator dashboard | `dashboard/`; verify actual route/API wiring and distinguish simulated displays from authoritative state |
 | Project website | Dependency-free informational source in `website/`; no settlement connection |
 
-Prefer v2 extensions over growing the v1 monolith, except for scoped v1 compatibility work. Preserve existing interfaces and attribution.
+The former research token and dual-stack compatibility paths are retired. Extend the modular ledger and scoped controllers. Preserve payer custody, public HTTP API versioning and attribution; do not restore a legacy runtime fallback.
 
 ## Work and validation
 
@@ -44,10 +41,10 @@ Run commands from the indicated directories. API engines declare Node >=20; veri
 | Contracts | From `contracts/`: `forge build` and `forge test -vvv`; inspect `foundry.toml` for invariant/fuzz profiles; initialize the declared forge-std submodule if missing |
 | API | From `api/`: `npm ci`, `npm run build`, `npm test -- --run` |
 | Dashboard | From `dashboard/`: `npm ci`, `npm test`, `npm run build` |
-| SDK | From `sdk/`: install with its package metadata, then `npm test -- --run` and `npm run build`; do not imply a lockfile exists |
+| SDK | From `sdk/`: `npm ci`, then `npm test -- --run` and `npm run build` |
 | Reconciliation | From `tools/reconciliation-ref/`: `npm ci`, `npm test` |
 | Website | From root: `node website/build.mjs`, `node --check website/site.js`; check responsive layout and accessible interactions when browser preview is available |
-| Lab integration | `scripts/lab-mvp-smoke.sh` or `scripts/lab-mvp-smoke-v2.sh`, then the applicable demo checklist; distinguish deploy evidence from executed flows |
+| Lab integration | `scripts/lab-mvp-smoke.sh`, then the applicable demo checklist; distinguish deploy evidence from executed flows |
 
 Count skipped tests separately. Do not suppress configuration failures or call a skipped chain suite verified. A local pass does not establish hosted CI, package, live-chain or production evidence. State missing tools and unexecuted checks.
 
@@ -67,6 +64,6 @@ For a requested multi-role review, assign independent bounded scopes and use the
 
 ## Production gates
 
-Keep the [README readiness gates](README.md#production-readiness-status) and [MVP plan](docs/mvp-plan.md) explicit. They include KMS/HSM-backed signing; durable distributed idempotency, nonce, API-key and rate-limit state; append-only audit; deny-by-default route classification; hardened manifests; V2 registry/conditional payments; profile loading; non-balance migration; system-wide validation, gas/DoS analysis, rehearsals and independent assessment. A review can identify evidence gaps; it cannot certify legal or regulatory compliance.
+Keep the [README readiness gates](README.md#production-readiness-status) and [MVP plan](docs/mvp-plan.md) explicit. They include KMS/HSM-backed signing; durable distributed idempotency, nonce, API-key and rate-limit state; append-only audit; deny-by-default route classification; hardened manifests; profile loading; non-balance migration; system-wide validation, gas/DoS analysis, rehearsals and independent assessment. A review can identify evidence gaps; it cannot certify legal or regulatory compliance.
 
 Architecture decisions: [ADR-001](docs/architecture/adr-001-protocol-v2-contract-architecture.md), [ADR-004](docs/architecture/adr-004-centralbank-cbdt-naming.md). Profile mapping: [ECB-ALIGNMENT.md](ECB-ALIGNMENT.md).

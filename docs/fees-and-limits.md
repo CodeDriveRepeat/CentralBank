@@ -28,7 +28,7 @@ Other deployment profiles may use different denominations, limits, participant c
 
 - Profile-level parameters should be defined by the selected deployment profile and associated rulebook/configuration artifacts.
 - Gateway configuration is consumed through `api/src/config/index.ts` where applicable.
-- On-chain enforcement currently involves components such as `WalletRegistry`, `DigitalToken`, holding-limit policy, and controller modules depending on the deployment path.
+- On-chain enforcement currently involves components such as `WalletRegistry`, `TokenLedgerV2`, holding-limit policy, and controller modules on the sole modular path.
 
 ## Change control
 
@@ -45,4 +45,4 @@ Where delayed activation is supported, use an explicit `effective_at` or equival
 
 ## Architectural rule
 
-Currency-specific values belong in profiles or policy configuration. Do not encode EUR limits or fee assumptions into the generic `DigitalToken` identity or other currency-agnostic protocol components.
+Currency-specific values belong in profiles or policy configuration. Do not encode EUR limits or fee assumptions into the generic `TokenLedgerV2` identity or other currency-agnostic protocol components.

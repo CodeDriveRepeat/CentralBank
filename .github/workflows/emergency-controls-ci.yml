@@ -33,9 +33,9 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.7.1
-      - name: Run v1 and v2 control regressions
+      - name: Run modular control regressions
         working-directory: contracts
-        run: forge test --match-contract 'CentralBankControlsTest|SanctionsEmergencyV2Test|EscrowAccountingHardeningTest' -vvv
+        run: forge test --match-contract 'SanctionsEmergencyV2Test|EscrowControllerV2Test|ModularIntegrationTest' -vvv
 
   gateway-controls:
     name: Mounted gateway security and audit regressions

@@ -1,4 +1,6 @@
 {
+  "record_scope": "historical superseded monolithic implementation evidence; original receipts and counts retained",
+  "superseded_by": "../modular-cutover-evidence-2026-12-27.md",
   "decision": "accepted isolated v1 reference MVP",
   "implementation_commit": "c3a9deee4559deb5fe9c49b72b527a972118c313",
   "implementation_committed_from_clean_source_tree": true,

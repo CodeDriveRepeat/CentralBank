@@ -2,6 +2,8 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
+import "../src/Permissioning.sol";
+import "../src/WalletRegistry.sol";
 import "../src/v2/TokenLedgerV2.sol";
 import "../src/v2/HoldingLimitPolicyV2.sol";
 import "../src/v2/WaterfallControllerV2.sol";
@@ -20,12 +22,25 @@ contract HoldingWaterfallV2Test is Test {
     address internal settlement = makeAddr("settlement");
     address internal outsider = makeAddr("outsider");
 
+    Permissioning internal permissioning;
+    WalletRegistry internal registry;
+
     function setUp() public {
+        permissioning = new Permissioning(governance);
+        registry = new WalletRegistry(address(permissioning));
+        vm.startPrank(governance);
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), governance);
+        registry.registerWallet(source, IWalletRegistry.WalletType.PSP, address(0), keccak256("source"));
+        registry.registerWallet(wallet, IWalletRegistry.WalletType.PSP, address(0), keccak256("wallet"));
+        registry.registerWallet(settlement, IWalletRegistry.WalletType.BANK, address(0), keccak256("settlement"));
+        vm.stopPrank();
         ledger = new TokenLedgerV2(governance);
-        policy = new HoldingLimitPolicyV2(address(ledger), governance, policyAuthority);
+        policy = new HoldingLimitPolicyV2(address(ledger), governance, policyAuthority, address(registry));
         waterfall = new WaterfallControllerV2(address(ledger), address(policy), governance, operator);
 
         vm.startPrank(governance);
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), address(policy));
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), address(waterfall));
         ledger.setControllerCapabilities(minter, ledger.CAPABILITY_MINT());
         ledger.setControllerCapabilities(address(waterfall), ledger.CAPABILITY_MOVE());
         ledger.setTransferPolicy(address(policy));
@@ -44,8 +59,10 @@ contract HoldingWaterfallV2Test is Test {
 
     function test_UnsetLimitIsUnlimitedAcrossTransferAndWaterfall() public {
         address unlimited = makeAddr("unlimited");
-        vm.prank(governance);
+        vm.startPrank(governance);
+        registry.registerWallet(unlimited, IWalletRegistry.WalletType.PSP, address(0), keccak256("unlimited"));
         waterfall.linkSettlementAccount(unlimited, settlement);
+        vm.stopPrank();
         assertEq(policy.availableCapacity(unlimited), type(uint256).max);
         vm.prank(source);
         ledger.transfer(unlimited, 100);

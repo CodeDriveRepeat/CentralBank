@@ -9,6 +9,8 @@ import type {
   WalletInfo,
   PaymentInfo,
   TransactionResult,
+  EscrowRequest,
+  EscrowCase,
 } from './types';
 
 /**
@@ -261,6 +263,44 @@ export class CentralBankClient {
     const response = await this.api.post(`/payments/${paymentId}/resolve`, {
       paymentId, releaseToPayee, arbiter, signedTransaction,
     });
+    return response.data;
+  }
+
+  // ============ Modular escrow and emergency controls ============
+
+  async placeEscrow(params: EscrowRequest): Promise<TransactionResult & { escrowId: string }> {
+    const response = await this.api.post('/transfers/escrow', { ...params, idempotencyKey: params.idempotencyKey || uuidv4() });
+    return response.data;
+  }
+
+  async getEscrowCase(escrowId: string): Promise<EscrowCase> {
+    const response = await this.api.get(`/transfers/escrow/cases/${escrowId}`);
+    return response.data;
+  }
+
+  async releaseEscrow(params: { account: string; to: string; escrowId: string; idempotencyKey?: string }): Promise<TransactionResult> {
+    const response = await this.api.post('/transfers/release-escrow', { ...params, idempotencyKey: params.idempotencyKey || uuidv4() });
+    return response.data;
+  }
+
+  async burnEscrow(params: { account: string; escrowId: string; idempotencyKey?: string }): Promise<TransactionResult> {
+    const response = await this.api.post('/transfers/burn-escrow', { ...params, idempotencyKey: params.idempotencyKey || uuidv4() });
+    return response.data;
+  }
+
+  async pauseLedger(): Promise<TransactionResult> {
+    const response = await this.api.post('/admin/system/pause', {});
+    return response.data;
+  }
+
+  /** Proposes recovery only; transfers and issuance remain paused until distinct-authority confirmation. */
+  async proposeLedgerResume(): Promise<TransactionResult & { action: 'unpause_proposed' }> {
+    const response = await this.api.post('/admin/system/propose-unpause', {});
+    return response.data;
+  }
+
+  async confirmLedgerResume(): Promise<TransactionResult> {
+    const response = await this.api.post('/admin/system/confirm-unpause', {});
     return response.data;
   }
 

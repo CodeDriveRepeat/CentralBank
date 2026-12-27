@@ -1,6 +1,6 @@
 # Reference MVP acceptance
 
-Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
+Status: **modular-only candidate; fresh acceptance pending**; see [current evidence](modular-cutover-evidence-2026-12-27.md). This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
 
 ## Required evidence record
 
@@ -17,13 +17,24 @@ Record commit SHA and dirty state; UTC date; OS, Node/npm and Foundry versions; 
 | CB-MVP-05 | Funded payer and payee; submit correct signed transfer, unsigned/mismatched/replayed variants | One valid debit/credit; unchanged supply; negative requests never produce another economic effect. | Gateway/protocol: payer-custody tests plus local chain receipts/state assertions |
 | CB-MVP-06 | Linked eligible wallet with excess and known capacity; execute waterfall and invalid-link variant | Expected excess reaches linked wallet; aggregate balances conserved; no partial effect on rejection. | Protocol: explicit balance/capacity assertions in integration/checklist tests |
 | CB-MVP-07 | Funded registered payer; create/read/confirm/release payment, then try wrong actor/condition/recompletion | Correct payer, amount, payee and lifecycle; exact custody/payout deltas; no invalid or duplicate payout. | Protocol/gateway: payment state, receipts/balances, lifecycle integration tests |
-| CB-MVP-08 | Funded transferable wallet; freeze/pause, attempt transfer, recover and transfer | Attempts while restricted fail without balance changes; authorized recovery restores eligibility. | Protocol/gateway: negative and recovery receipts/state, emergency integration tests |
+| CB-MVP-08 | Funded transferable wallet; freeze/pause, attempt transfer and globally paused mint/burn, propose recovery, confirm using a distinct authority and transfer | Restricted transfer/issuance attempts and invalid/same-authority confirmation fail without balance/supply changes; proposal remains paused; distinct-authority confirmation restores eligibility. | Protocol/gateway: negative and recovery receipts/state, emergency integration tests |
 | CB-MVP-09 | Mounted routes with valid/invalid/expired/revoked identities and repeated/conflicting/concurrent requests | Authorization precedes mutation; inactive authorizers fail each lifecycle method; at most one bound mutation per retained request; different caller/body cannot reuse cached authority. | Gateway: middleware/lifecycle/replay regression reports plus representative real-route rejection evidence. Mocked identity tests alone do not prove mTLS. |
 | CB-MVP-10 | API success, failure, delayed and unavailable states; use mounted pages and destructive controls | Actual requests carry required fields; no success before real response; failed/no-op operations never toast success; unavailable data and simulation visibly identified; keyboard confirmation works. | Release/UI: integration tests with request assertions and responsive/keyboard browser notes |
 | CB-MVP-11 | Typed SDK requests/examples pointed at mounted lab API; execute reads and core request methods | Payloads satisfy current schemas; expected results/errors propagate; missing payer authorization is rejected. | Release/gateway: SDK transport contract tests and live lab SDK smoke; no schema-only substitute for method invocation |
 | CB-MVP-12 | Matching and mismatching profile/config, valid and invalid/duplicate recon batches | Matching config loads, mismatch fails startup; correct deterministic batch totals and explicit rejection evidence. | Gateway/release: profile-coherence reports and reconciliation suite output |
 | CB-MVP-13 | Actual accepted/rejected operations and local audit file, then authorized/unauthorized queries and bad-file cases | Correlated real events and accurate counts; access rejected as configured; corruption/I/O/scan-cap failures explicit. | Gateway: audit tests and selected sanitized runtime event/query artifacts |
 | CB-MVP-14 | All above evidence and docs/site for same candidate | Every mandatory row passes with evidence; claims match proof level and limitations. Missing evidence keeps status candidate. | Technical writer/release: completed dated evidence record, review and CI artifact links |
+
+## Additional cutover acceptance
+
+| ID | Given / when | Required then (pass); otherwise fail |
+| --- | --- | --- |
+| CB-MOD-01 | Current runtime/deploy callers and docs; search retired selectors/aliases/entrypoints and exercise the supported API | One modular implementation only, retired paths cannot deploy/select an old stack; HTTP `/api/v1` remains valid. Historical documents must be visibly historical. |
+| CB-MOD-02 | Fresh modular deployment; execute all CB-MVP core cases, registry registration and conditional custody | Same ledger observed throughout, correct supply/balance/lifecycle results and negative rejection; no registry/payment exclusion or mock substitution. |
+| CB-MOD-03 | Fresh smoke and canonical environment; start gateway, query metadata, remove required config | Ten matching deployed-code addresses; `implementation: "modular"`; missing required fields reject startup; no old alias fallback. |
+| CB-MOD-04 | Funded source and fixed beneficiary; place/read case, release/burn valid and invalid variants | Correct case metadata, amounts and terminal state; missing/wrong case/source/beneficiary and duplicate terminal operation rejected with unchanged balances. |
+| CB-MOD-05 | Paused ledger; propose, attempt same/missing-authority confirmation, then valid distinct-authority confirmation | Proposal and failed confirmation preserve pause and funds, including mint/burn rejection; only valid second authority restores transfer eligibility; UI/SDK distinguish each outcome. |
+| CB-MOD-06 | Fresh disposable deployment and exact source identity; consolidate evidence and clean owned processes | Current proof recorded separately from historical receipts; no retained VM/data mutation or migration prerequisite; untested platform/production claims absent. |
 
 ## Command baseline
 
@@ -70,4 +81,4 @@ For chain runtime acceptance, use the [demo procedure](mvp-demo-checklist.md). R
 
 ## Acceptance decision
 
-An accepted reference MVP requires all CB-MVP-01–14 cases to PASS for one identified candidate, with no unaccounted mandatory skips, reviewed evidence and documented lab limits. An external audit, production authorization or production deployment is neither performed nor implied by this decision. Record incomplete rows as NOT RUN or FAIL and continue implementation; never narrow the core scope to manufacture acceptance.
+An accepted reference MVP requires all CB-MVP-01–14 and CB-MOD-01–06 cases to PASS for one identified candidate, with no unaccounted mandatory skips, reviewed evidence and documented lab limits. An external audit, production authorization or production deployment is neither performed nor implied by this decision. Record incomplete rows as NOT RUN or FAIL and continue implementation; never narrow the core scope to manufacture acceptance.

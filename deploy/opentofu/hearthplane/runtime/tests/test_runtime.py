@@ -25,7 +25,7 @@ class RuntimeTest(unittest.TestCase):
         self.stub('anvil', 'printf "%s\\n" "$*" >> "$CALLS"\n')
         self.stub('cast', 'if [[ "$1" == chain-id ]]; then echo "${TEST_CHAIN:-31337}"; else echo "$2" >> "$CODE_CALLS"; echo "${TEST_CODE:-0x6000}"; fi\n')
         config = 'BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545\nBLOCKCHAIN_CHAIN_ID=31337\nJWT_SECRET=known-lab-secret\nCORS_ORIGIN=old\n'
-        for index, key in enumerate(['PERMISSIONING', 'WALLET_REGISTRY', 'DIGITAL_TOKEN', 'CONDITIONAL_PAYMENTS'], 1):
+        for index, key in enumerate(['PERMISSIONING', 'WALLET_REGISTRY', 'CONDITIONAL_PAYMENTS', 'TOKEN_LEDGER', 'MINT_BURN_CONTROLLER', 'ESCROW_CONTROLLER', 'WATERFALL_CONTROLLER', 'SANCTIONS_POLICY', 'EMERGENCY_POLICY', 'HOLDING_LIMIT_POLICY'], 1):
             config += f'CONTRACT_{key}=0x{index:040x}\n'
         self.config = config
         (self.source / 'fixture.env').write_text(config)
@@ -75,8 +75,8 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), ['deploy'])
         self.assertEqual((self.state / 'api.env').read_text(), env)
         code_calls = (self.root / 'code-calls').read_text().splitlines()
-        self.assertEqual(len(code_calls), 8)
-        self.assertEqual(len(set(code_calls)), 4)
+        self.assertEqual(len(code_calls), 20)
+        self.assertEqual(len(set(code_calls)), 10)
 
     def test_uncertain_deployment_cannot_redeploy(self):
         self.env['TEST_DEPLOY_FAIL'] = '1'
@@ -100,6 +100,13 @@ class RuntimeTest(unittest.TestCase):
             (self.state / 'api.env').write_text(self.config + suffix)
             self.run_script('initialize.sh', success=False)
         self.assertFalse(self.calls.exists())
+
+    def test_retired_research_environment_cannot_be_reused(self):
+        old = self.config.replace('CONTRACT_TOKEN_LEDGER=', 'CONTRACT_DIGITAL_TOKEN=')
+        (self.state / 'api.env').write_text(old)
+        self.run_script('initialize.sh', success=False)
+        self.assertFalse(self.calls.exists())
+        self.assertEqual((self.state / 'api.env').read_text(), old)
 
     def test_smoke_cannot_spawn_fallback_ledger(self):
         (self.source / 'scripts/lab-mvp-smoke.sh').write_text('set -e\necho deploy >> "$CALLS"\nanvil --port 8545\n')

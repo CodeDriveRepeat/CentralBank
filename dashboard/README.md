@@ -19,7 +19,7 @@ Credentials are held in the current browser tab's session storage. Logout clears
 
 ## Operations and evidence
 
-Administrative pages call the mounted mint/burn, pause/resume, sanctions, escrow, governance and audit endpoints. Amounts are integer minor units. Global pause is a transfer control, not a separate mint-only suspension. V2 resume may return a proposal that requires a second authorized signer. V2 escrow release/burn requires the case ID returned by placement.
+Administrative pages call the mounted mint/burn, pause/resume, sanctions, escrow, governance and audit endpoints. Amounts are integer minor units. Global pause blocks transfers, minting and burning through the ledger policy hook. Ledger recovery uses explicit propose and confirm operations with distinct on-chain authorities; a successful proposal does not mean transfers or issuance resumed. Every escrow release/burn requires the case ID returned by placement and the beneficiary is fixed at creation.
 
 Operations require an explicit confirmation and justification. Reasons are persisted only where the API schema supports justification, reason or legal basis; the modal does not claim universal audit-reason support. A pending request cannot be confirmed twice. Failed requests retain their idempotency key for a retry of the same payload; confirmed requests permit a new deliberate operation. Gateway errors remain errors and never produce synthetic success.
 
@@ -34,3 +34,6 @@ npm run build
 ```
 
 Tests exercise request payloads and UI pending/error/access states with fixture HTTP responses. They do not replace real-chain, ingress/mTLS, browser accessibility or production assurance checks. New operation guidance is English; the existing navigation language controls retain English, French and German translations.
+
+
+The dashboard targets only the modular ledger through `/api/v1`, the unchanged HTTP API version. Legacy contract-stack selection and monolithic deployments are unsupported. Recreate disposable research labs with the modular deployment; no live-data migration is provided. Status comes from the sole gateway; the frontend never selects or falls back to a previous contract stack.

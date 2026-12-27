@@ -1,5 +1,7 @@
 # Betriebshandbuch 04: Notfall-Aussetzung der Emission
 
+> Historical translation: its former control/deployment commands are superseded. Do not execute them as current instructions; use the [current modular runbook](../../runbooks/04-mint-suspension.md) for issuance pause and distinct-authority recovery. Original translated text is retained below for provenance.
+
 ## Zielsetzung
 
 Die Erstellung neuer **CBDT (Central Bank Digital Token)** wird ausgesetzt, wenn die monetäre Integrität durch unbefugte Emission, Abweichungen bei der Angebotsabstimmung, kompromittierte Signaturschlüssel, Smart-Contract-Schwachstellen oder einen anderen schwerwiegenden Vorfall gefährdet ist.

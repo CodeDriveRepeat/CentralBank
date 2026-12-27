@@ -18,6 +18,7 @@ import {
   releaseEscrowedFundsSchema,
   burnEscrowedFundsSchema,
   accountParamSchema,
+  escrowIdParamSchema,
   executeWaterfallSchema,
   executeReverseWaterfallSchema,
   getBalanceSchema,
@@ -150,12 +151,16 @@ router.get('/frozen/:account', requirePermission('read'), asyncHandler(async (re
   res.json({ success: true, data: { account: validated.account, isFrozen } });
 }));
 
+router.get('/escrow/cases/:escrowId', requirePermission('read'), asyncHandler(async (req: Request, res: Response) => {
+  const { escrowId } = escrowIdParamSchema.parse(req.params);
+  const escrow = await blockchainService.getEscrow(escrowId);
+  res.json({ success: true, data: { escrowId, ...escrow, amount: escrow.amount.toString(), expiry: escrow.expiry.toString() } });
+}));
+
 router.get('/escrow/:account', requirePermission('read'), asyncHandler(async (req: Request, res: Response) => {
-  const { account } = req.params;
-  const validated = accountParamSchema.parse({ account });
-  const escrowedBalance = await blockchainService.getEscrowedBalance(validated.account);
-  const escrowTotal = await blockchainService.getEscrowTotal(validated.account);
-  res.json({ success: true, data: { account: validated.account, escrowedBalance: { amount: escrowedBalance.amount.toString(), amountFormatted: `€${(Number(escrowedBalance.amount) / 100).toFixed(2)}`, legalBasis: escrowedBalance.legalBasis, expiry: escrowedBalance.expiry.toString() }, escrowTotal: escrowTotal.toString(), escrowTotalFormatted: `€${(Number(escrowTotal) / 100).toFixed(2)}` } });
+  const { account } = accountParamSchema.parse(req.params);
+  const escrowTotal = await blockchainService.getEscrowTotal(account);
+  res.json({ success: true, data: { account, escrowTotal: escrowTotal.toString() } });
 }));
 
 router.post(

@@ -1,226 +1,59 @@
-# CentralBank API Gateway
+# CentralBank institutional gateway
 
-REST API gateway for the CentralBank Digital Token Protocol. By default the gateway uses the v1 `DigitalToken` / `WalletRegistry` / `ConditionalPayments` stack. Set `PROTOCOL_STACK=v2` and the `CONTRACT_*_V2` addresses (see `scripts/lab-mvp-smoke-v2`) to route mint/burn/freeze/escrow/waterfall/pause through `TokenLedgerV2` and V2 controllers. ConditionalPayments and WalletRegistry stay v1-only. Jurisdictional denomination and policy belong to the selected deployment profile (the `eurosystem-reference` JSON is documentation/reference today; runtime parameters still come from environment/config files).
+The gateway runs the sole modular ledger implementation: `TokenLedgerV2` with scoped mint/burn, escrow, waterfall and policy contracts, plus the shared `Permissioning`, `WalletRegistry` and `ConditionalPayments` contracts. There is no stack selector, legacy token address alias or alternate accounting backend. `/api/v1` is the HTTP API version and does not select a ledger implementation.
 
-## Features
+## Configure and run
 
-- **Wallet Management**: Register, activate/deactivate wallets with KYC compliance
-- **Token Operations**: Mint, burn, and transfer CBDT with configured holding-limit enforcement
-- **Waterfall/Reverse-Waterfall**: Automatic excess sweeping to linked settlement accounts
-- **Conditional Payments**: Escrow with delivery confirmation, time-locks, disputes
-- **Role-Based Access Control**: Central-bank, registrar, issuer, PSP, bank, and merchant permissions
-- **Audit Logging**: Regulatory and operational audit events
-- **Rate Limiting**: Per-institution rate limiting
-- **Idempotency**: Duplicate request handling for financial safety
+Use a supported Node version satisfying the locked package engines (validated on Node 22.24.0), then:
 
-## Quick Start
-
-### Prerequisites
-
-- Node.js 20+
-- npm
-- Running Besu node (or use Docker Compose)
-- Deployed CentralBank smart contracts
-
-### Installation
-
-```bash
+```sh
 npm ci
-cp .env.example .env
-# Edit .env with your contract addresses and configuration
-```
-
-### Development
-
-```bash
+npm run build
+npm test -- --run
 npm run dev
 ```
 
-### Production
+For the isolated deployed lab, use the repository's `scripts/lab-mvp-smoke.sh`, then load the generated `api/.env.lab` as directed by the MVP checklist. Never copy public Anvil fixture keys into a real deployment. `.env.example` describes fields, not usable contract addresses or credentials.
 
-```bash
-npm run build
-npm start
-```
+These ten deployed addresses are mandatory: `CONTRACT_PERMISSIONING`, `CONTRACT_WALLET_REGISTRY`, `CONTRACT_CONDITIONAL_PAYMENTS`, `CONTRACT_TOKEN_LEDGER`, `CONTRACT_MINT_BURN_CONTROLLER`, `CONTRACT_ESCROW_CONTROLLER`, `CONTRACT_WATERFALL_CONTROLLER`, `CONTRACT_SANCTIONS_POLICY`, `CONTRACT_EMERGENCY_POLICY`, and `CONTRACT_HOLDING_LIMIT_POLICY`. Initialization verifies deployed code and the configured chain ID before reporting readiness.
 
-### Docker
+The ordinary transaction signer uses `BLOCKCHAIN_OPERATOR_PRIVATE_KEY` only in development/test; nonlocal configurations require `SIGNER_BACKEND=kms` and `SIGNER_KMS_KEY_ID`. An optional distinct `BLOCKCHAIN_EMERGENCY_PRIVATE_KEY` enables the isolated lab emergency authority; raw emergency keys are rejected outside development/test. Unsupported signing capabilities fail explicitly instead of borrowing another authority. Independent institutional signer approval infrastructure remains a production gate.
 
-```bash
-docker-compose up -d
-docker-compose logs -f api
-```
+`NODE_ENV=test` enables explicit unit fixtures. Development can opt into non-deployed fixture configuration with `CENTRALBANK_DEV_FIXTURES=true`; it cannot successfully initialize against missing contract code. Development without that opt-in requires actual configuration. Staging/production rejects demo identities, wildcard CORS, missing institutional mTLS or invalid signer configuration. These gates do not establish production readiness.
 
-## API Documentation
+## Authenticated HTTP operations
 
-Interactive API documentation is available at `http://localhost:3000/api/docs`.
+All ordinary institution routes authenticate the configured API-key or Bearer credential. `GET /api/v1/auth/me` returns current sanitized identity, roles, permissions and key ID. JWTs require a registered active/unexpired key belonging to their institution. Revoked, rotated, disabled, expired or unknown keys cannot retain access through an otherwise valid credential. Institution mTLS, role/permission checks and request signing remain additional configured controls.
 
-## API Endpoints
+- Wallet registration/read/update continues through `/wallets`; registration is available against the modular ledger's registry/policy integration.
+- Mint/burn invoke scoped controllers through `/transfers/mint` and `/transfers/burn`.
+- Transfers require payer-signed ledger calldata; `/transfers` never treats the shared gateway signer as payer. Approval and signed conditional-payment calldata target the configured ledger/payment contracts.
+- Freeze/unfreeze call sanctions policy; paused/frozen behavior comes from ledger policy enforcement. Emergency pause blocks transfers, minting and burning through the shared emergency policy hook.
+- Waterfall and reverse-waterfall use their controller and registry-linked settlement destinations.
+- Conditional-payment creation, delivery, release, refund, dispute and reads use the single ledger-backed `ConditionalPayments` deployment.
 
-### Health
+### Escrow cases
 
-- `GET /api/v1/health` - Full health check
-- `GET /api/v1/health/ready` - Readiness probe
-- `GET /api/v1/health/live` - Liveness probe
+`POST /transfers/escrow` requires `account`, integer `amount`, `legalBasis`, integer Unix `expiry`, immutable `beneficiary` and UUID `idempotencyKey`; `documentHash` is optional. The confirmed receipt returns the `escrowId`.
 
-### Wallets
+`POST /transfers/release-escrow` requires `account`, `to`, `escrowId` and `idempotencyKey`. Source and beneficiary must match the immutable case. `POST /transfers/burn-escrow` requires `account`, `escrowId` and `idempotencyKey`, and verifies source binding. Unknown or mismatched cases fail rather than target an unrelated escrow.
 
-- `POST /api/v1/wallets` - Register new wallet
-- `GET /api/v1/wallets/:address` - Get wallet info
-- `GET /api/v1/wallets/:address/balance` - Get balance
-- `POST /api/v1/wallets/:address/deactivate` - Deactivate wallet
-- `POST /api/v1/wallets/:address/reactivate` - Reactivate wallet
-- `PUT /api/v1/wallets/:address/linked-bank` - Update linked settlement account
+`GET /transfers/escrow/cases/:escrowId` returns `escrowId`, `source`, `beneficiary`, decimal-string `amount` and `expiry`, `caseReferenceHash`, `documentHash` and numeric state (`None=0`, `Active=1`, `Released=2`, `Burned=3`, `Expired=4`, `Cancelled=5`). `/transfers/escrow/:account` returns the aggregate `escrowTotal`; an aggregate is not represented as a fabricated individual case or legal basis.
 
-### Transfers
+### Emergency pause and dual control
 
-- `POST /api/v1/transfers` - Transfer CBDT using payer-signed authorization
-- `POST /api/v1/transfers/mint` - Request authorized CBDT issuance
-- `POST /api/v1/transfers/burn` - Request authorized CBDT redemption/burn
-- `POST /api/v1/transfers/waterfall` - Execute waterfall
-- `POST /api/v1/transfers/reverse-waterfall` - Execute reverse waterfall
-- `GET /api/v1/transfers/balance/:address` - Get balance
-- `GET /api/v1/transfers/total-supply` - Get total supply
+`POST /admin/system/pause` invokes the emergency authority and blocks ledger transfers, minting and burning. The issuance hook consults the same emergency policy; the gateway does not gain additional controller authority or make separate issuance-pause calls. Resume uses **two explicit operations**: `/admin/system/propose-unpause` by the operator authority, then `/admin/system/confirm-unpause` by the distinct configured emergency authority. Proposal alone leaves transfers and issuance paused. There is no single request that silently proposes and confirms resume. The lab holds both fixture signers for functional testing; that does not imply independent human approval.
 
-### Conditional Payments
+### Key inventory and audit
 
-- `POST /api/v1/payments` - Create conditional payment
-- `GET /api/v1/payments/:paymentId` - Get payment details
-- `POST /api/v1/payments/:paymentId/confirm-delivery` - Confirm delivery
-- `POST /api/v1/payments/:paymentId/release` - Release payment
-- `POST /api/v1/payments/:paymentId/cancel` - Cancel payment
-- `POST /api/v1/payments/:paymentId/dispute` - Dispute payment
-- `POST /api/v1/payments/:paymentId/resolve` - Resolve dispute
+`GET /governance/keys` returns actual process-local metadata including lifecycle records. Duplicate IDs are rejected; they do not overwrite history. Registration/rotation/revocation require an active, unexpired authorized actor.
 
-### Admin
+Admin audit reads are `/audit/logs`, `/audit/transactions/:correlationId` and `/audit/summary`, with `audit_read` permission. They query actual `logs/audit.log` records and preserve correlation with the emitted transaction/request events. Filters validate ISO timestamps and integer pagination; transaction responses include the real total and at most 1,000 events. Further pages are available through `/audit/logs?correlationId=...&offset=...`.
 
-- `GET /api/v1/admin/system/status` - System status
-- `POST /api/v1/admin/system/pause` - Pause operations
-- `POST /api/v1/admin/system/unpause` - Resume operations
-- `POST /api/v1/admin/roles/grant` - Grant role
-- `POST /api/v1/admin/roles/revoke` - Revoke role
-- `GET /api/v1/admin/roles/check` - Check role
-- `GET /api/v1/admin/roles/available` - List roles
+A never-created log is empty. Permission errors, malformed records, invalid timestamps, stream errors or scans over 100,000 lines fail explicitly instead of returning partial evidence. Queries cover the current local file, not rotated archives or other replicas.
 
-## Authentication
+## Reference-state limits and validation
 
-### API Key
+Idempotency is applied after authentication, route authorization and schema validation. Entries bind institution, HTTP method, route and request content, preserve status/body, reject conflicting reuse and reserve pending operations. Completed responses are retained for one hour; pending or unknown outcomes require explicit investigation rather than a new operation. Failed HTTP outcomes are retained so an uncertain transaction is not silently retried. Nonces, registry credentials, rate limits and replay state remain process-local; restart loses that state. Durable atomic distributed state and append-only audit remain production gates.
 
-```bash
-curl -X GET "http://localhost:3000/api/v1/wallets/0x..." \
-  -H "X-API-Key: demo-bank-key"
-```
-
-### Bearer Token (JWT)
-
-```bash
-curl -X GET "http://localhost:3000/api/v1/wallets/0x..." \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
-```
-
-## Demo API Keys
-
-Development fixtures include representative institutional keys. They are test-only credentials and must not be used in production.
-
-## Environment Variables
-
-| Variable                          | Description                          | Default               |
-| --------------------------------- | ------------------------------------ | --------------------- |
-| `PORT`                            | Server port                          | 3000                  |
-| `NODE_ENV`                        | Environment                          | development           |
-| `BLOCKCHAIN_RPC_URL`              | Besu RPC endpoint                    | http://localhost:8545 |
-| `BLOCKCHAIN_CHAIN_ID`             | Chain ID                             | 31337                 |
-| `BLOCKCHAIN_OPERATOR_PRIVATE_KEY` | Development/test operator signing key | -                    |
-| `CONTRACT_PERMISSIONING`          | Permissioning contract address       | -                     |
-| `CONTRACT_WALLET_REGISTRY`        | WalletRegistry contract address      | -                     |
-| `CONTRACT_DIGITAL_TOKEN`          | DigitalToken contract address        | -                     |
-| `CONTRACT_CONDITIONAL_PAYMENTS`   | ConditionalPayments contract address | -                     |
-| `JWT_SECRET`                      | JWT signing secret                   | -                     |
-| `RATE_LIMIT_WINDOW_MS`            | Rate limit window                    | 60000                 |
-| `RATE_LIMIT_MAX`                  | Max requests per window              | 100                   |
-| `CORS_ORIGIN`                     | Allowed CORS origins                 | `*`                   |
-| `LOG_LEVEL`                       | Logging level                        | info                  |
-
-## Amounts
-
-Amounts use the token's configured minor-unit precision. For the `eurosystem-reference` profile, CBDT is denominated in EUR with two decimal places, so `100` represents EUR 1.00.
-
-Holding limits and other numeric monetary-policy values are profile/policy configuration, not properties of the generic CBDT identity.
-
-## Idempotency
-
-Write operations support idempotency keys where defined by the route and contract operation.
-
-```json
-{
-  "to": "0x...",
-  "amount": 100000,
-  "idempotencyKey": "550e8400-e29b-41d4-a716-446655440000"
-}
-```
-
-## Error Responses
-
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request validation failed",
-    "details": [],
-    "requestId": "abc-123"
-  }
-}
-```
-
-| Code                   | HTTP | Description                        |
-| ---------------------- | ---- | ---------------------------------- |
-| `VALIDATION_ERROR`     | 400  | Invalid request data               |
-| `AUTHENTICATION_ERROR` | 401  | Missing/invalid credentials        |
-| `AUTHORIZATION_ERROR`  | 403  | Insufficient permissions           |
-| `NOT_FOUND`            | 404  | Resource not found                 |
-| `CONFLICT`             | 409  | Duplicate or conflicting operation |
-| `RATE_LIMIT_EXCEEDED`  | 429  | Too many requests                  |
-| `BLOCKCHAIN_ERROR`     | 502  | Smart contract error               |
-| `INTERNAL_ERROR`       | 500  | Unexpected server error            |
-
-## Audit Logging
-
-Operations are recorded with actor/institution identity, action, resource, timestamp, outcome, and relevant request metadata. Production-grade durable append-only audit persistence remains a separate hardening requirement.
-
-## Security
-
-- Authenticated protected endpoints
-- Per-institution authorization
-- Rate limiting
-- Zod request validation
-- Helmet security headers
-- CORS configuration
-- Non-root Docker user
-- Payer-signed transaction relay for economic-custody operations
-- Production local-key signing is rejected pending KMS/HSM integration
-
-## Positioning
-
-CentralBank is an independent open-source reference implementation. The `eurosystem-reference` profile is informed by published Eurosystem concepts; the project is not issued, endorsed, sponsored, or operated by the ECB, Eurosystem, or any national central bank.
-
-
-## Key inventory and audit queries
-
-The mounted institutional gateway provides these authenticated admin reads:
-
-- `GET /api/v1/governance/keys` returns `{ success: true, data: KeyMetadata[] }` from the existing in-memory governance registry, including rotated and revoked records. It retains the admin and issuing-key checks. This is reference-process metadata, not a durable KMS/HSM inventory.
-- `GET /api/v1/audit/logs` reads `logs/audit.log` with validated filters and integer pagination (`limit` 1–1000, `offset` >= 0). Dates must be ISO timestamps with a timezone.
-- `GET /api/v1/audit/transactions/:correlationId` reads actual matching events, matching the log's `correlationId` or legacy `resourceId`. It returns `events` and `pagination` with the real total; at most 1,000 events are returned. Use `/audit/logs?correlationId=...&offset=...` for further pages.
-- `GET /api/v1/audit/summary` derives totals, action/result counts, and recent-hour/day/week counts from the current log file. It no longer returns illustrative statistics.
-
-Audit reads require admin role and `audit_read`. A log that has not been created yields empty results. Permission errors, malformed records, invalid timestamps, stream errors, or scans exceeding 100,000 lines fail explicitly rather than report partial or fabricated evidence. Counts cover only the current file, not rotated archives or other gateway replicas. Append-only durable audit storage remains a production gate.
-
-The separate `src/csp` demonstration router is **not mounted by `src/index.ts`**. Its `/ecb/keys` read now lists governance-registry metadata for its existing admin/auditor demo roles. Its monetary operations, audit read, identity-header handling and rotation are still demonstrations; do not expose that router as a production gateway or treat it as ledger execution evidence.
-
-
-## Reference MVP identity, retries and audit
-
-`GET /api/v1/auth/me` validates the current credential and returns its institution, roles, permissions and key identifier. JWTs must contain a registered `keyId` bound to `institutionId`; missing, revoked or expired records are rejected centrally. API-key identity is checked against governance lifecycle state. The operator UI does not issue tokens.
-
-Idempotency runs after authentication, permissions and schema validation. Entries bind institution, method, URL, key and canonical payload. Conflicting or pending reuse returns 409; completed replays retain the original status/body, including failed outcomes. Completed entries expire after one hour. Pending/unknown outcomes remain reserved until process restart or manual resolution. State is process-local and restart loses it; this is not distributed crash-safe replay protection.
-
-Mounted requests emit correlated request/outcome audit records, including authentication failures. `X-Correlation-Id` must be one ASCII token of 1–128 characters; invalid/multiple values are replaced by a UUID. The response returns the effective identifier. HTTP errors are recorded as failures; queries use real records.
+Unit tests include actual mounted HTTP middleware with fixture identities and mocked chain mutations; they do not prove live chain/PKI behavior. The deployed-contract suite requires `CENTRALBANK_INTEGRATION_RPC_URL` plus the canonical environment and is skipped otherwise. Run it only against a disposable loopback chain 31337. The direct-contract suite sends transactions as controller authorities; run it separately from a cached-signing API process, or restart that process afterwards before further mutations. The old unmounted CSP simulation, monolithic ABI and retired fake/skipped emergency suites are removed; current contract, mounted-route and lab acceptance tests cover their real replacements.

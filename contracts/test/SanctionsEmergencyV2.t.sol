@@ -2,6 +2,8 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
+import "../src/Permissioning.sol";
+import "../src/WalletRegistry.sol";
 import "../src/v2/TokenLedgerV2.sol";
 import "../src/v2/MintBurnControllerV2.sol";
 import "../src/v2/HoldingLimitPolicyV2.sol";
@@ -25,17 +27,28 @@ contract SanctionsEmergencyV2Test is Test {
     address internal bob = makeAddr("bob");
     address internal outsider = makeAddr("outsider");
 
+    Permissioning internal permissioning;
+    WalletRegistry internal registry;
+
     function setUp() public {
+        permissioning = new Permissioning(governance);
+        registry = new WalletRegistry(address(permissioning));
+        vm.startPrank(governance);
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), governance);
+        registry.registerWallet(alice, IWalletRegistry.WalletType.PSP, address(0), keccak256("alice"));
+        registry.registerWallet(bob, IWalletRegistry.WalletType.PSP, address(0), keccak256("bob"));
+        vm.stopPrank();
         ledger = new TokenLedgerV2(governance);
         mintBurn = new MintBurnControllerV2(
             address(ledger), governance, governance, governance, 1_000_000, 100_000, 100_000
         );
-        holding = new HoldingLimitPolicyV2(address(ledger), governance, policyAuth);
+        holding = new HoldingLimitPolicyV2(address(ledger), governance, policyAuth, address(registry));
         sanctions = new SanctionsPolicyV2(governance, sanctionsAuth);
         emergency = new EmergencyPolicyV2(governance, emergencyAuth);
         composite = new CompositeTransferPolicyV2(governance);
 
         vm.startPrank(governance);
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), address(holding));
         ledger.setControllerCapabilities(address(mintBurn), ledger.CAPABILITY_MINT() | ledger.CAPABILITY_BURN());
         address[] memory policies = new address[](3);
         policies[0] = address(emergency);
@@ -43,6 +56,7 @@ contract SanctionsEmergencyV2Test is Test {
         policies[2] = address(holding);
         composite.replacePolicies(policies);
         ledger.setTransferPolicy(address(composite));
+        ledger.setIssuancePolicy(address(emergency));
         vm.stopPrank();
 
         vm.prank(governance);
@@ -55,20 +69,20 @@ contract SanctionsEmergencyV2Test is Test {
 
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(SanctionsPolicyV2.AccountIsFrozen.selector, alice));
-        ledger.transfer(bob, 1_000);
+        ledger.transfer(bob, 1000);
 
         vm.prank(sanctionsAuth);
         sanctions.unfreezeAccount(alice);
 
         vm.prank(governance);
-        mintBurn.mint(bob, 5_000, keccak256("bob-fund"), keccak256("bob-key"));
+        mintBurn.mint(bob, 5000, keccak256("bob-fund"), keccak256("bob-key"));
 
         vm.prank(sanctionsAuth);
         sanctions.freezeAccount(bob, keccak256("case-bob"));
 
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(SanctionsPolicyV2.AccountIsFrozen.selector, bob));
-        ledger.transfer(bob, 1_000);
+        ledger.transfer(bob, 1000);
     }
 
     function test_OnlySanctionsAuthorityCanFreeze() public {
@@ -108,12 +122,10 @@ contract SanctionsEmergencyV2Test is Test {
 
     function test_CompositeOrderKeepsHoldingLimits() public {
         vm.prank(policyAuth);
-        holding.setHoldingLimit(bob, 1_000);
+        holding.setHoldingLimit(bob, 1000);
 
         vm.prank(alice);
-        vm.expectRevert(
-            abi.encodeWithSelector(HoldingLimitPolicyV2.HoldingLimitExceeded.selector, bob, 2_000, 1_000)
-        );
-        ledger.transfer(bob, 2_000);
+        vm.expectRevert(abi.encodeWithSelector(HoldingLimitPolicyV2.HoldingLimitExceeded.selector, bob, 2000, 1000));
+        ledger.transfer(bob, 2000);
     }
 }

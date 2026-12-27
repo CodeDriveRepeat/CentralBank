@@ -45,10 +45,11 @@ case "$RPC_URL" in http://127.0.0.1:8545|http://localhost:8545) ;; *) echo "Chec
 case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "Checklist requires local API" >&2; exit 1 ;; esac
 [[ "$(cast chain-id --rpc-url "$RPC_URL")" == 31337 ]] || { echo "Expected Anvil chain 31337" >&2; exit 1; }
 OPERATOR_KEY="${BLOCKCHAIN_OPERATOR_PRIVATE_KEY:?BLOCKCHAIN_OPERATOR_PRIVATE_KEY required}"
-TOKEN="${CONTRACT_DIGITAL_TOKEN:?}"
+TOKEN="${CONTRACT_TOKEN_LEDGER:?}"
 REGISTRY="${CONTRACT_WALLET_REGISTRY:?}"
 PAYMENTS="${CONTRACT_CONDITIONAL_PAYMENTS:?}"
 PERMISSIONING="${CONTRACT_PERMISSIONING:?}"
+INITIAL_SUPPLY="$(cast call "$TOKEN" 'totalSupply()(uint256)' --rpc-url "$RPC_URL" | cut -d' ' -f1)"
 
 pass() {
   RESULTS+=("PASS|$1|$2")
@@ -104,7 +105,7 @@ PAYER="$(cast wallet address --private-key "$PAYER_KEY")"
 PAYEE="$(cast wallet address --private-key "$PAYEE_KEY")"
 BANK="0x00000000000000000000000000000000000000b1"
 # Give lab policy setup its own signer before the API submits any operator transaction.
-REGISTRAR_KEY="0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+REGISTRAR_KEY="$(cast wallet private-key 'test test test test test test test test test test test junk' 4)"
 REGISTRAR="$(cast wallet address --private-key "$REGISTRAR_KEY")"
 cast send "$PERMISSIONING" 'grantRole(bytes32,address)' "$(cast keccak 'REGISTRAR_ROLE')" "$REGISTRAR" \
   --rpc-url "$RPC_URL" --private-key "$OPERATOR_KEY" >/tmp/mvp-registrar-role.txt
@@ -227,8 +228,8 @@ pass "6 Conditional payment" "paymentId=$PAYMENT_ID"
 
 api POST /api/v1/transfers/burn demo-ecb-key "{\"from\":\"$PAYER\",\"amount\":100,\"idempotencyKey\":\"$(uuid)\"}" >/tmp/mvp-burn.json
 assert_balance "$PAYER" 9900
-[[ "$(cast call "$TOKEN" 'totalSupply()(uint256)' --rpc-url "$RPC_URL" | cut -d' ' -f1)" == 59900 ]] || fail "Burn" "unexpected total supply"
-pass "Burn" "payer=9900, total supply=59900"
+[[ "$(cast call "$TOKEN" 'totalSupply()(uint256)' --rpc-url "$RPC_URL" | cut -d' ' -f1)" == "$((INITIAL_SUPPLY + 59900))" ]] || fail "Burn" "unexpected total supply"
+pass "Burn" "payer=9900, supply increase=59900"
 
 # 7. Freeze / pause
 api POST /api/v1/transfers/freeze demo-ecb-key "$(cat <<JSON
@@ -238,7 +239,8 @@ JSON
 if cast call "$TOKEN" 'transfer(address,uint256)' "$PAYEE" 1 --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-freeze-reject.txt 2>&1; then fail "Freeze" "transfer unexpectedly accepted"; fi
 api POST /api/v1/admin/system/pause demo-ecb-key >/tmp/mvp-pause.json
 if cast call "$TOKEN" 'transfer(address,uint256)' "$BANK" 1 --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-pause-reject.txt 2>&1; then fail "Pause" "transfer unexpectedly accepted"; fi
-api POST /api/v1/admin/system/unpause demo-ecb-key >/tmp/mvp-unpause.json
+api POST /api/v1/admin/system/propose-unpause demo-ecb-key >/tmp/mvp-propose-unpause.json
+api POST /api/v1/admin/system/confirm-unpause demo-ecb-key >/tmp/mvp-confirm-unpause.json
 api POST /api/v1/transfers/unfreeze demo-ecb-key "$(cat <<JSON
 {"account":"$PAYEE"}
 JSON

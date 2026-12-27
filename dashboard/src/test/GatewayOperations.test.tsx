@@ -56,28 +56,54 @@ describe('Mounted operator requests and error feedback', () => {
     await waitFor(() => expect(keys.length).toBe(2)); expect(keys[0]).toBe(keys[1]);
   });
   it.each([
-    { title: 'Pause transfers', path: '/admin/system/pause', body: {} },
-    { title: 'Resume transfers', path: '/admin/system/unpause', body: {} },
+    { title: 'Pause transfers and issuance', path: '/admin/system/pause', body: {} },
+    { title: 'Propose ledger resume', path: '/admin/system/propose-unpause', body: {} },
+    { title: 'Confirm ledger resume', path: '/admin/system/confirm-unpause', body: {} },
   ])('maps $title to its real global transfer endpoint', async ({ title, path, body }) => {
     server.use(http.post(`*${path}`, async ({ request }) => { expect(await request.json()).toEqual(body); return HttpResponse.json({ success: true, data: { action: 'fixture-response' } }); }));
     render(<MonetaryOps />); fields(title, {}); confirm(); expect(await screen.findByText('fixture-response', { exact: true })).toBeInTheDocument();
+  });
+  it('shows the proposal state without automatically confirming or claiming recovery', async () => {
+    let confirmations = 0;
+    server.use(
+      http.post('*/admin/system/propose-unpause', () => HttpResponse.json({ success: true, data: { status: 'proposed', action: 'unpause_proposed', txHash: 'proposal-receipt' } })),
+      http.post('*/admin/system/confirm-unpause', () => { confirmations++; return HttpResponse.json({ error: { message: 'Distinct recovery authority unavailable' } }, { status: 502 }); }),
+    );
+    render(<MonetaryOps />); fields('Propose ledger resume', {}); confirm();
+    expect(await screen.findByText('proposed', { exact: true })).toBeInTheDocument();
+    expect(confirmations).toBe(0);
+    expect(screen.getByText(/transfers and issuance remain paused until confirmation succeeds/)).toBeInTheDocument();
+    fields('Confirm ledger resume', {}); confirm();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Distinct recovery authority unavailable');
+    expect(screen.queryByText('Gateway acknowledged Confirm ledger resume.')).not.toBeInTheDocument();
+  });
+  it('requires case IDs for escrow mutations and reads the immutable case', async () => {
+    const escrowId = `0x${'b'.repeat(64)}`;
+    server.use(http.get(`*/transfers/escrow/cases/${escrowId}`, () => HttpResponse.json({ success: true, data: { escrowId, source: address, beneficiary: address, amount: '50', expiry: '0', state: 0 } })));
+    render(<Escrow />);
+    const section = screen.getByRole('heading', { name: 'Release escrow' }).closest('section')!;
+    const field = within(section).getByLabelText('Escrow case ID') as HTMLInputElement;
+    expect(field.required).toBe(true); expect(field.checkValidity()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Case ID to inspect'), { target: { value: escrowId } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read escrow case' }));
+    expect(await screen.findByText(/"beneficiary":/)).toHaveTextContent(address);
   });
   it('maps freeze justification into the supported reason field', async () => {
     server.use(http.post('*/api/v1/transfers/freeze', async ({ request }) => { expect(await request.json()).toEqual({ account: address, reason: 'Isolated fixture legal authority' }); return HttpResponse.json({ success: true, data: { status: 'frozen-fixture' } }); }));
     render(<Sanctions />); fields('Freeze account', { 'Account address': address }); confirm(); expect(await screen.findByText('frozen-fixture', { exact: true })).toBeInTheDocument();
   });
   it('sends escrow placement with explicit integer expiry and legal basis', async () => {
-    server.use(http.post('*/api/v1/transfers/escrow', async ({ request }) => { expect(await request.json()).toEqual({ account: address, amount: 50, expiry: 0, legalBasis: 'Isolated fixture legal authority', idempotencyKey: expect.any(String) }); return HttpResponse.json({ success: true, data: { escrowId: 'fixture-escrow' } }); }));
-    render(<Escrow />); fields('Place escrow', { 'Account address': address, 'Amount in minor units': '50', 'Expiry (Unix seconds; 0 for no expiry)': '0' }); confirm(); expect(await screen.findByText('fixture-escrow', { exact: true })).toBeInTheDocument();
+    server.use(http.post('*/api/v1/transfers/escrow', async ({ request }) => { expect(await request.json()).toEqual({ account: address, beneficiary: address, amount: 50, expiry: 0, legalBasis: 'Isolated fixture legal authority', idempotencyKey: expect.any(String) }); return HttpResponse.json({ success: true, data: { escrowId: 'fixture-escrow' } }); }));
+    render(<Escrow />); fields('Place escrow', { 'Account address': address, 'Beneficiary address': address, 'Amount in minor units': '50', 'Expiry (Unix seconds; 0 for no expiry)': '0' }); confirm(); expect(await screen.findByText('fixture-escrow', { exact: true })).toBeInTheDocument();
   });
-  it.each(['Release escrow', 'Burn escrow'])('sends the explicit v2 case ID for %s', async title => {
+  it.each(['Release escrow', 'Burn escrow'])('sends the required case ID for %s', async title => {
     const escrowId = `0x${'b'.repeat(64)}`;
     const release = title === 'Release escrow';
     server.use(http.post(`*/api/v1/transfers/${release ? 'release-escrow' : 'burn-escrow'}`, async ({ request }) => {
       expect(await request.json()).toEqual({ account: address, ...(release ? { to: address } : {}), escrowId, idempotencyKey: expect.any(String) });
       return HttpResponse.json({ success: true, data: { txHash: 'case-fixture-confirmed' } });
     }));
-    render(<Escrow />); fields(title, { 'Account address': address, ...(release ? { 'Beneficiary address': address } : {}), 'V2 escrow ID (required on v2) (optional)': escrowId }); confirm();
+    render(<Escrow />); fields(title, { 'Account address': address, ...(release ? { 'Beneficiary address': address } : {}), 'Escrow case ID': escrowId }); confirm();
     expect(await screen.findByText('case-fixture-confirmed', { exact: true })).toBeInTheDocument();
   });
   it('sends unfreeze to the real endpoint with only supported fields', async () => {
@@ -107,12 +133,12 @@ describe('Mounted operator requests and error feedback', () => {
   });
   it('renders observed status cards and keeps raw diagnostics collapsed', async () => {
     sessionStorage.setItem('centralbank_admin_token', 'admin-fixture');
-    server.use(http.get('*/api/v1/admin/system/status', () => HttpResponse.json({ success: true, data: { protocolStack: 'v1', blockchain: { blockNumber: 42 }, token: { totalSupply: '12345', isPaused: true } } })));
+    server.use(http.get('*/api/v1/admin/system/status', () => HttpResponse.json({ success: true, data: { blockchain: { blockNumber: 42 }, token: { totalSupply: '12345', isPaused: true } } })));
     render(<AuthProvider><Dashboard /></AuthProvider>);
     expect(await screen.findByText('12,345')).toBeInTheDocument();
     expect(screen.getByText('Paused')).toBeInTheDocument();
     expect(screen.getByText('42')).toBeInTheDocument();
-    expect(screen.getByText('v1')).toBeInTheDocument();
+    expect(screen.getByText('Modular ledger')).toBeInTheDocument();
     expect(screen.getByText('Gateway diagnostics').closest('details')).not.toHaveAttribute('open');
   });
   it('requires gateway sign-in for direct protected routes and verifies submitted credentials', async () => {

@@ -3,7 +3,9 @@ pragma solidity ^0.8.20;
 
 import "forge-std/Script.sol";
 import "../src/WalletRegistry.sol";
-import "../src/DigitalToken.sol";
+import "../src/v2/TokenLedgerV2.sol";
+import "../src/v2/MintBurnControllerV2.sol";
+import "../src/v2/EmergencyPolicyV2.sol";
 import "../src/ConditionalPayments.sol";
 import "../src/interfaces/IWalletRegistry.sol";
 import "../src/interfaces/IConditionalPayments.sol";
@@ -33,13 +35,13 @@ contract RegisterWallet is Script {
 contract MintCBDT is Script {
     function run() external {
         uint256 privateKey = vm.envUint("ISSUER_PRIVATE_KEY");
-        address digitalToken = vm.envAddress("DIGITAL_TOKEN_ADDRESS");
+        address mintBurn = vm.envAddress("MINT_BURN_CONTROLLER_ADDRESS");
         address to = vm.envAddress("TO");
         uint256 amount = vm.envUint("AMOUNT");
         bytes32 idempotencyKey = keccak256(abi.encodePacked(block.timestamp, to, amount, "mint"));
 
         vm.startBroadcast(privateKey);
-        DigitalToken(digitalToken).mint(to, amount, idempotencyKey);
+        MintBurnControllerV2(mintBurn).mint(to, amount, vm.envBytes32("REFERENCE_HASH"), idempotencyKey);
         vm.stopBroadcast();
     }
 }
@@ -51,7 +53,7 @@ contract CreateConditionalPayment is Script {
     function run() external {
         uint256 privateKey = vm.envUint("PAYER_PRIVATE_KEY");
         address conditionalPayments = vm.envAddress("CONDITIONAL_PAYMENTS_ADDRESS");
-        address digitalToken = vm.envAddress("DIGITAL_TOKEN_ADDRESS");
+        address tokenLedger = vm.envAddress("TOKEN_LEDGER_ADDRESS");
         address payee = vm.envAddress("PAYEE");
         uint256 amount = vm.envUint("AMOUNT");
         uint8 conditionType = uint8(vm.envOr("CONDITION_TYPE", uint256(1)));
@@ -60,7 +62,7 @@ contract CreateConditionalPayment is Script {
         bytes32 idempotencyKey = keccak256(abi.encodePacked(block.timestamp, payee, amount, "conditional"));
 
         vm.startBroadcast(privateKey);
-        DigitalToken(digitalToken).approve(conditionalPayments, amount);
+        TokenLedgerV2(tokenLedger).approve(conditionalPayments, amount);
         ConditionalPayments(conditionalPayments)
             .createConditionalPayment(
                 payee,
@@ -90,11 +92,11 @@ contract ConfirmDelivery is Script {
 
 contract CheckBalances is Script {
     function run() external view {
-        address digitalToken = vm.envAddress("DIGITAL_TOKEN_ADDRESS");
+        address tokenLedger = vm.envAddress("TOKEN_LEDGER_ADDRESS");
         address walletRegistry = vm.envAddress("WALLET_REGISTRY_ADDRESS");
         address account = vm.envAddress("ADDRESS");
 
-        uint256 balance = DigitalToken(digitalToken).balanceOf(account);
+        uint256 balance = TokenLedgerV2(tokenLedger).balanceOf(account);
         console.log("CBDT Balance (minor units):", balance);
 
         IWalletRegistry.WalletInfo memory info = WalletRegistry(walletRegistry).getWalletInfo(account);
@@ -112,19 +114,29 @@ contract CheckBalances is Script {
 contract EmergencyPause is Script {
     function run() external {
         uint256 privateKey = vm.envUint("EMERGENCY_PRIVATE_KEY");
-        address digitalToken = vm.envAddress("DIGITAL_TOKEN_ADDRESS");
+        address tokenLedger = vm.envAddress("EMERGENCY_POLICY_ADDRESS");
         vm.startBroadcast(privateKey);
-        DigitalToken(digitalToken).pause();
+        EmergencyPolicyV2(tokenLedger).pauseTransfers();
         vm.stopBroadcast();
     }
 }
 
-contract EmergencyUnpause is Script {
+contract EmergencyProposeUnpause is Script {
     function run() external {
         uint256 privateKey = vm.envUint("EMERGENCY_PRIVATE_KEY");
-        address digitalToken = vm.envAddress("DIGITAL_TOKEN_ADDRESS");
+        address tokenLedger = vm.envAddress("EMERGENCY_POLICY_ADDRESS");
         vm.startBroadcast(privateKey);
-        DigitalToken(digitalToken).unpause();
+        EmergencyPolicyV2(tokenLedger).proposeUnpause();
+        vm.stopBroadcast();
+    }
+}
+
+contract EmergencyConfirmUnpause is Script {
+    function run() external {
+        uint256 privateKey = vm.envUint("GOVERNANCE_PRIVATE_KEY");
+        address emergency = vm.envAddress("EMERGENCY_POLICY_ADDRESS");
+        vm.startBroadcast(privateKey);
+        EmergencyPolicyV2(emergency).confirmUnpause();
         vm.stopBroadcast();
     }
 }

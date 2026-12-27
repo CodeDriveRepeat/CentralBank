@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { ethers } from 'ethers';
 import {
   WalletRegistryABI,
-  DigitalTokenABI,
   ConditionalPaymentsABI,
   PermissioningABI,
   TokenLedgerV2ABI,
@@ -95,7 +94,6 @@ const contractEvents = collectContractEvents();
 
 const abis: Array<[string, readonly string[]]> = [
   ['WalletRegistry', WalletRegistryABI],
-  ['DigitalToken', DigitalTokenABI],
   ['ConditionalPayments', ConditionalPaymentsABI],
   ['Permissioning', PermissioningABI],
   ['TokenLedgerV2', TokenLedgerV2ABI],

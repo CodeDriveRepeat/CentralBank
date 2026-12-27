@@ -1,5 +1,7 @@
 # Reference MVP acceptance evidence — 2026-12-27
 
+> **Historical, superseded implementation evidence.** This records the isolated monolithic acceptance at its original commit only. The current code supports solely the modular implementation; use [current cutover evidence](modular-cutover-evidence-2026-12-27.md), which requires fresh acceptance. Original counts, receipts and decision text below are preserved as history, not an active compatibility promise.
+
 Decision: **accepted as an isolated v1 institutional reference MVP** against [CB-MVP-01–14](mvp-requirements.md) and [the acceptance cases](mvp-acceptance.md). This is a local engineering acceptance decision, not production approval, an external security audit or regulatory certification.
 
 Validated implementation: `c3a9deee4559deb5fe9c49b72b527a972118c313`. Implementing experts ran the checks in the working tree and the coordinator committed that implementation, verified a clean tree, inspected final results and consolidated this record. Later documentation/publication commits do not change application behavior. The initial source-review SHA `5424f57` is historical and is not the accepted implementation. Machine-readable results and non-secret deployment/receipt information are in [the evidence manifest](evidence/reference-mvp-2026-12-27.json).

@@ -73,3 +73,6 @@ data/
 */caches/
 */keys/
 genesis-generated/
+
+# Raw disposable lab receipts stay local; publish only sanitized evidence.
+contracts/broadcast/
