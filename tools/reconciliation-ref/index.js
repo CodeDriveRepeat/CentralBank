@@ -6,6 +6,7 @@ const { validateReconciliationBatch } = require('./validation');
 const config = loadRuntimeConfig();
 
 let storage;
+let ingestQueue = Promise.resolve();
 let stats = {
   ingestsAccepted: 0,
   ingestsRejected: 0,
@@ -66,9 +67,20 @@ async function handleIngest(req, res, correlationId) {
   });
 
   req.on('end', async () => {
+    let releaseIngest;
     try {
       const body = Buffer.concat(chunks).toString();
-      const batch = JSON.parse(body);
+      let batch;
+      try {
+        batch = JSON.parse(body);
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        stats.ingestsRejected++;
+        logEvent('WARN', 'ingest_rejected', { correlation_id: correlationId, reason: 'malformed_json' });
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Malformed JSON', correlation_id: correlationId }));
+        return;
+      }
 
       // Validate batch
       const validation = validateReconciliationBatch(batch, config.maxBatchSize);
@@ -87,9 +99,16 @@ async function handleIngest(req, res, correlationId) {
         return;
       }
 
+      // Serialize this process's check/write pair across asynchronous storage calls.
+      const previousIngest = ingestQueue;
+      ingestQueue = new Promise(resolve => { releaseIngest = resolve; });
+      await previousIngest;
+
       // Process transactions
       const accepted = [];
       const rejected = [];
+      let acceptedTotal = 0;
+      let rejectedTotal = 0;
 
       for (const transaction of batch.transactions) {
         const { sequence_number, amount, signature, timestamp } = transaction;
@@ -98,6 +117,7 @@ async function handleIngest(req, res, correlationId) {
         const isDuplicate = await storage.hasProcessed(batch.device_id, batch.wallet_id, sequence_number);
         if (isDuplicate) {
           stats.duplicatesDetected++;
+          rejectedTotal += amount;
           rejected.push({
             sequence_number,
             reason: 'duplicate_sequence_number'
@@ -119,6 +139,7 @@ async function handleIngest(req, res, correlationId) {
         });
 
         accepted.push(sequence_number);
+        acceptedTotal += amount;
       }
 
       stats.ingestsAccepted++;
@@ -134,6 +155,10 @@ async function handleIngest(req, res, correlationId) {
       res.end(JSON.stringify({
         accepted,
         rejected,
+        accepted_count: accepted.length,
+        rejected_count: rejected.length,
+        accepted_total_minor_units: acceptedTotal,
+        rejected_total_minor_units: rejectedTotal,
         correlation_id: correlationId
       }));
 
@@ -148,6 +173,8 @@ async function handleIngest(req, res, correlationId) {
         error: 'Internal server error',
         correlation_id: correlationId
       }));
+    } finally {
+      if (releaseIngest) releaseIngest();
     }
   });
 }
@@ -242,7 +269,7 @@ process.on('SIGINT', async () => {
 initializeService().then(() => {
   const port = process.env.PORT || 8081;
   server.listen(port, () => {
-    logEvent('INFO', 'service_listening', { port });
+    logEvent('INFO', 'service_listening', { port: server.address().port });
   });
 }).catch((error) => {
   logEvent('ERROR', 'initialization_failed', { error: error.message });

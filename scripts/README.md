@@ -173,3 +173,8 @@ The deployment creates a multi-namespace Kubernetes cluster:
 - `centralbank-pap` - Public access plane (Dashboard)
 
 All services are configured with appropriate networking and security policies as defined in the `k8s/base/` resources.
+
+
+## Reference MVP acceptance
+
+Follow [`docs/mvp-acceptance.md`](../docs/mvp-acceptance.md). After the core checklist, opt-in `sdk/src/lab.test.ts` exercises the actual SDK. `node scripts/mvp-security-acceptance.mjs` verifies caller/body-bound retries, rejection, freeze/pause recovery, revocation and correlated audit. Both require disposable loopback chain 31337 and generated `api/.env.lab`; never target a live network. Respect the gateway mutation rate window between suites rather than disabling controls.

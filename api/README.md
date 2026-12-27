@@ -215,3 +215,12 @@ The mounted institutional gateway provides these authenticated admin reads:
 Audit reads require admin role and `audit_read`. A log that has not been created yields empty results. Permission errors, malformed records, invalid timestamps, stream errors, or scans exceeding 100,000 lines fail explicitly rather than report partial or fabricated evidence. Counts cover only the current file, not rotated archives or other gateway replicas. Append-only durable audit storage remains a production gate.
 
 The separate `src/csp` demonstration router is **not mounted by `src/index.ts`**. Its `/ecb/keys` read now lists governance-registry metadata for its existing admin/auditor demo roles. Its monetary operations, audit read, identity-header handling and rotation are still demonstrations; do not expose that router as a production gateway or treat it as ledger execution evidence.
+
+
+## Reference MVP identity, retries and audit
+
+`GET /api/v1/auth/me` validates the current credential and returns its institution, roles, permissions and key identifier. JWTs must contain a registered `keyId` bound to `institutionId`; missing, revoked or expired records are rejected centrally. API-key identity is checked against governance lifecycle state. The operator UI does not issue tokens.
+
+Idempotency runs after authentication, permissions and schema validation. Entries bind institution, method, URL, key and canonical payload. Conflicting or pending reuse returns 409; completed replays retain the original status/body, including failed outcomes. Completed entries expire after one hour. Pending/unknown outcomes remain reserved until process restart or manual resolution. State is process-local and restart loses it; this is not distributed crash-safe replay protection.
+
+Mounted requests emit correlated request/outcome audit records, including authentication failures. `X-Correlation-Id` must be one ASCII token of 1–128 characters; invalid/multiple values are replaced by a UUID. The response returns the effective identifier. HTTP errors are recorded as failures; queries use real records.

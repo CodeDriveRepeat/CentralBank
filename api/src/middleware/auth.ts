@@ -132,6 +132,14 @@ function initDemoKeys() {
 
 initDemoKeys();
 
+function validateCredential(keyId: string | undefined, institutionId: string): void {
+  if (!keyId) throw new AuthenticationError('Registered key ID required');
+  governanceService.validateKeyUsage(keyId, KeyRole.WALLET);
+  if (governanceService.getKey(keyId)?.ownerId !== institutionId) {
+    throw new AuthenticationError('Credential institution does not match registered key');
+  }
+}
+
 export function apiKeyAuth(req: Request, _res: Response, next: NextFunction) {
   const headerValue = req.headers[config.auth.apiKeyHeader.toLowerCase()];
   const apiKey = Array.isArray(headerValue) ? headerValue[0] : headerValue;
@@ -149,6 +157,8 @@ export function apiKeyAuth(req: Request, _res: Response, next: NextFunction) {
   }
 
   if (!keyRecord.isActive) return next(new AuthenticationError('API key is inactive'));
+  try { validateCredential(keyRecord.keyId, keyRecord.institutionId); }
+  catch { return next(new AuthenticationError('Credential is inactive, expired or unregistered')); }
 
   req.auth = {
     institutionId: keyRecord.institutionId,
@@ -178,6 +188,7 @@ export function jwtAuth(req: Request, _res: Response, next: NextFunction) {
       return next(new AuthenticationError('Invalid token claims'));
     }
 
+    validateCredential(payload.keyId, payload.institutionId);
     req.auth = {
       institutionId: payload.institutionId,
       institutionName: payload.sub,

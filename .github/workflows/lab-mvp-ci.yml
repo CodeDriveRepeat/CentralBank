@@ -5,6 +5,8 @@ on:
     paths:
       - 'contracts/**'
       - 'api/**'
+      - 'sdk/**'
+      - 'scripts/mvp-security-acceptance.mjs'
       - 'scripts/lab-mvp-smoke*'
       - 'scripts/lab-mvp-demo-checklist*'
       - 'tools/reconciliation-ref/**'
@@ -19,6 +21,8 @@ on:
     paths:
       - 'contracts/**'
       - 'api/**'
+      - 'sdk/**'
+      - 'scripts/mvp-security-acceptance.mjs'
       - 'scripts/lab-mvp-smoke*'
       - 'scripts/lab-mvp-demo-checklist*'
       - 'tools/reconciliation-ref/**'
@@ -52,10 +56,10 @@ jobs:
         with:
           version: v1.7.1
 
-      - name: Use Node 20
+      - name: Use Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.24.0'
           cache: npm
           cache-dependency-path: api/package-lock.json
 
@@ -81,7 +85,7 @@ jobs:
 
       - name: Install API dependencies
         working-directory: api
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Prepare API lab env for demo checklist
         run: |
@@ -117,7 +121,37 @@ jobs:
       - name: Walk demo checklist
         run: |
           chmod +x scripts/lab-mvp-demo-checklist.sh
-          ./scripts/lab-mvp-demo-checklist.sh
+          ./scripts/lab-mvp-demo-checklist.sh | tee /tmp/centralbank-checklist.log
+
+      - name: Respect mutation rate window before SDK
+        run: sleep 61
+
+      - name: SDK deployed-gateway acceptance
+        working-directory: sdk
+        run: |
+          npm ci
+          npm run build
+          set -a
+          source ../api/.env.lab
+          set +a
+          CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts | tee /tmp/centralbank-sdk-live.log
+
+      - name: Respect mutation rate window before security acceptance
+        run: sleep 61
+
+      - name: Live gateway security and audit acceptance
+        run: node scripts/mvp-security-acceptance.mjs | tee /tmp/centralbank-security-acceptance.log
+
+      - name: Retain sanitized lab acceptance logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference-mvp-${{ github.sha }}
+          path: |
+            /tmp/centralbank-checklist.log
+            /tmp/centralbank-sdk-live.log
+            /tmp/centralbank-security-acceptance.log
+          if-no-files-found: ignore
 
       - name: Stop API and Anvil
         if: always()
@@ -135,17 +169,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Use Node 20
+      - name: Use Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.24.0'
           cache: npm
           cache-dependency-path: tools/reconciliation-ref/package-lock.json
 
       - name: Install and test reconciliation-ref
         working-directory: tools/reconciliation-ref
-        env:
-          CENTRALBANK_ENV: test
         run: |
           npm ci
-          npm test
+          env -u CENTRALBANK_ENV npm test

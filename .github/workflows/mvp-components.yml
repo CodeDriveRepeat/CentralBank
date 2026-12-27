@@ -1,0 +1,40 @@
+name: Reference MVP components
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  components:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [api, dashboard, sdk]
+    defaults:
+      run:
+        working-directory: ${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: npm
+          cache-dependency-path: ${{ matrix.component }}/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --run
+      - name: Dashboard lint
+        if: matrix.component == 'dashboard'
+        run: npm run lint
+  guidance-and-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - run: python3 scripts/validate-agent-guidance.py
+      - run: python3 scripts/validate-agent-guidance.py --self-test
+      - run: node website/build.mjs
+      - run: node --check website/site.js

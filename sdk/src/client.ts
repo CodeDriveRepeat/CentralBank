@@ -12,7 +12,7 @@ import type {
 } from './types';
 
 /**
- * CBDT Client - TypeScript SDK for European banks
+ * CBDT client for institutional reference integrations
  * 
  * @example
  * ```typescript
@@ -34,7 +34,8 @@ import type {
  * const transfer = await client.transfer({
  *   from: '0x...',
  *   to: '0x...',
- *   amount: 10000, // €100.00 in cents
+ *   amount: 10000, // minor units in the deployment profile
+ *   signedTransaction: payerSignedTransaction,
  * });
  * ```
  */
@@ -72,13 +73,14 @@ export class CentralBankClient {
     type: WalletConfig['type'];
     linkedBankAccount?: string;
     kycHash: string;
+    idempotencyKey?: string;
   }): Promise<TransactionResult> {
     const response = await this.api.post('/wallets', {
       wallet: params.address,
       walletType: params.type,
       linkedBankAccount: params.linkedBankAccount,
       kycHash: params.kycHash,
-      idempotencyKey: uuidv4(),
+      idempotencyKey: params.idempotencyKey || uuidv4(),
     });
     return response.data;
   }
@@ -212,10 +214,12 @@ export class CentralBankClient {
   /**
    * Confirm delivery for a conditional payment
    */
-  async confirmDelivery(paymentId: string, proof: string): Promise<TransactionResult> {
+  async confirmDelivery(paymentId: string, proof: string, payer: string, signedTransaction: string): Promise<TransactionResult> {
     const response = await this.api.post(`/payments/${paymentId}/confirm-delivery`, {
       paymentId,
       proof,
+      payer,
+      signedTransaction,
     });
     return response.data;
   }
@@ -234,18 +238,28 @@ export class CentralBankClient {
   /**
    * Cancel a conditional payment
    */
-  async cancelPayment(paymentId: string): Promise<TransactionResult> {
-    const response = await this.api.post(`/payments/${paymentId}/cancel`);
+  async cancelPayment(paymentId: string, reason: string, payer: string, signedTransaction: string): Promise<TransactionResult> {
+    const response = await this.api.post(`/payments/${paymentId}/cancel`, { paymentId, reason, payer, signedTransaction });
     return response.data;
   }
 
   /**
    * Dispute a conditional payment
    */
-  async disputePayment(paymentId: string, reason: string): Promise<TransactionResult> {
+  async disputePayment(paymentId: string, reason: string, actor: string, signedTransaction: string): Promise<TransactionResult> {
     const response = await this.api.post(`/payments/${paymentId}/dispute`, {
       paymentId,
       reason,
+      actor,
+      signedTransaction,
+    });
+    return response.data;
+  }
+
+  /** Resolve a dispute with an arbiter-authorized transaction. */
+  async resolveDispute(paymentId: string, releaseToPayee: boolean, arbiter: string, signedTransaction: string): Promise<TransactionResult> {
+    const response = await this.api.post(`/payments/${paymentId}/resolve`, {
+      paymentId, releaseToPayee, arbiter, signedTransaction,
     });
     return response.data;
   }

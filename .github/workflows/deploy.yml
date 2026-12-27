@@ -37,6 +37,10 @@ jobs:
 
       - name: Validate inputs
         run: |
+          if [[ "${{ github.event.inputs.environment }}" == "prod" && "${{ github.ref }}" != "refs/heads/main" ]]; then
+            echo "Production deployments only allowed from main branch"
+            exit 1
+          fi
           if [[ "${{ github.event.inputs.environment }}" == "prod" && "${{ github.event.inputs.confirm_prod }}" != "true" ]]; then
             echo "Production deployment requires confirmation"
             exit 1
@@ -89,9 +93,3 @@ jobs:
           else
             ./deploy/deploy.sh --env ${{ github.event.inputs.environment }} --role ${{ github.event.inputs.role }}
           fi
-
-      - name: Prevent prod from non-main
-        if: github.event.inputs.environment == 'prod' && github.ref != 'refs/heads/main'
-        run: |
-          echo "Production deployments only allowed from main branch"
-          exit 1

@@ -6,6 +6,7 @@ dotenv.config();
 const addressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
 
 const configSchema = z.object({
+  host: z.string().min(1).default('0.0.0.0'),
   port: z.coerce.number().int().positive().max(65535).default(3000),
   nodeEnv: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   logLevel: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
@@ -114,6 +115,7 @@ function loadConfig() {
   const protocolStack = (process.env['PROTOCOL_STACK'] ?? 'v1').toLowerCase();
 
   const result = configSchema.safeParse({
+    host: process.env['API_HOST'],
     port: process.env['PORT'],
     nodeEnv,
     logLevel: process.env['LOG_LEVEL'],

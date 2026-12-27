@@ -35,7 +35,7 @@ function assertRoutePaymentId(routeId: string | undefined, bodyId: string): void
   }
 }
 
-router.post('/', requirePermission('conditional_payments'), strictRateLimiter, idempotency, validate(createConditionalPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/', requirePermission('conditional_payments'), strictRateLimiter, validate(createConditionalPaymentSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof createConditionalPaymentSchema>;
   const { payer, payee, amount, conditionType, conditionData, expiresAt, arbiter, idempotencyKey, signedTransaction } = body;
   const conditionTypeEnum = ConditionType[conditionType as keyof typeof ConditionType];

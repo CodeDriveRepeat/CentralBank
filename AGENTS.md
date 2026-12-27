@@ -61,6 +61,8 @@ Use the role matching the task, and load its linked skill. Roles are review brie
 | [Gateway security reviewer](.agents/roles/gateway-security-reviewer.md) | [centralbank-gateway-review](.agents/skills/centralbank-gateway-review/SKILL.md) | Mounted routes, institutional identity, authorization, replay state and audit |
 | [Release quality reviewer](.agents/roles/release-quality-reviewer.md) | [centralbank-release-review](.agents/skills/centralbank-release-review/SKILL.md) | Dashboard/SDK/API contracts, build/CI/deploy, site accuracy and readiness evidence |
 
+| [Technical writer](.agents/roles/technical-writer.md) | [centralbank-mvp-requirements](.agents/skills/centralbank-mvp-requirements/SKILL.md) | Testable reference-MVP requirements, acceptance and evidence traceability |
+
 For a requested multi-role review, assign independent bounded scopes and use the [shared review contract](.agents/review.md). Otherwise do the relevant focused review without automatically starting a team. Review output belongs in `docs/reviews/`; remediation requires an authorized implementation task.
 
 ## Production gates

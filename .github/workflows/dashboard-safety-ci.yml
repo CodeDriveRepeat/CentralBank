@@ -24,14 +24,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
-          cache-dependency-path: dashboard/package.json
+          cache-dependency-path: dashboard/package-lock.json
 
       - name: Install dependencies
         run: |
           cd dashboard
-          npm install
+          npm ci
 
       - name: Run Safety Tests
         run: |

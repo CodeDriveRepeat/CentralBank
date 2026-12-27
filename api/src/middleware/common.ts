@@ -1,14 +1,6 @@
 import rateLimit from 'express-rate-limit';
-/**
- * PRODUCTION-READY CHECKLIST:
- * - Build without warnings: SATISFIED
- * - No TODOs or stubs: SATISFIED
- * - Explicit error handling: SATISFIED
- * - Bounded resource usage: SATISFIED (Idempotency store limited to 10,000 keys)
- * - Test-covered for edge cases: SATISFIED
- * - Deterministic and replayable: SATISFIED (Idempotency TTL and cleanup enforced)
- */
-
+import { createHash } from 'node:crypto';
+import { AuthenticationError, ConflictError, ApiError } from './errors.js';
 import { Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config/index.js';
@@ -93,68 +85,55 @@ export const strictRateLimiter = rateLimit({
   },
 });
 
-// Idempotency key tracking (in production, use Redis or database)
-// Resource management: explicit bound for in-memory idempotency store to prevent DoS
+// shortcut: process-local reference state, replace with durable atomic storage before multi-replica operation.
 const MAX_IDEMPOTENCY_KEYS = 10000;
-const idempotencyStore = new Map<string, { response: unknown; timestamp: number }>();
+const RETENTION_MS = 60 * 60 * 1000;
+const idempotencyStore = new Map<string, {
+  digest: string; timestamp: number; response?: string; status?: number;
+}>();
 
-// Clean up old idempotency keys every hour
-setInterval(() => {
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  for (const [key, value] of idempotencyStore) {
-    if (value.timestamp < oneHourAgo) {
-      idempotencyStore.delete(key);
-    }
+function canonicalBody(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalBody).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalBody((value as Record<string, unknown>)[key])}`).join(',')}}`;
   }
-}, 60 * 60 * 1000);
+  return JSON.stringify(value) ?? 'null';
+}
 
 export function idempotency(req: Request, res: Response, next: NextFunction) {
-  // Only apply to POST/PUT/PATCH requests
-  if (!['POST', 'PUT', 'PATCH'].includes(req.method)) {
-    return next();
-  }
-
+  if (!['POST', 'PUT', 'PATCH'].includes(req.method)) return next();
   const idempotencyKey = req.body?.idempotencyKey;
-  if (!idempotencyKey) {
-    return next();
+  if (!idempotencyKey) return next();
+  if (!req.auth) return next(new AuthenticationError());
+  if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 128) {
+    return next(new ApiError(400, 'INVALID_IDEMPOTENCY_KEY', 'Invalid idempotency key'));
   }
-
-  const cacheKey = `${req.auth?.institutionId || 'anon'}:${req.path}:${idempotencyKey}`;
+  const now = Date.now();
+  for (const [key, entry] of idempotencyStore) {
+    // Pending/unknown outcomes remain reserved: disconnection must not start another operation.
+    if (entry.response !== undefined && now - entry.timestamp >= RETENTION_MS) idempotencyStore.delete(key);
+  }
+  const cacheKey = JSON.stringify([req.auth.institutionId, req.method, req.originalUrl, idempotencyKey]);
+  const digest = createHash('sha256').update(canonicalBody(req.body)).digest('hex');
   const cached = idempotencyStore.get(cacheKey);
-
   if (cached) {
-    // OWASP: Security Logging and Monitoring - Log idempotency hits
-    logger.info('API_GATEWAY', 'RESPONSE_SENT', {
-      correlationId: req.headers['x-request-id'] as string,
-      errorCode: 'IDEMPOTENCY_HIT',
-    });
+    if (cached.digest !== digest) return next(new ConflictError('Idempotency key was used with a different request'));
+    if (cached.response === undefined) return next(new ConflictError('Idempotent operation is pending or its outcome is unknown'));
     res.setHeader('X-Idempotency-Replayed', 'true');
-    res.json(cached.response);
+    res.status(cached.status!).type('application/json').send(cached.response);
     return;
   }
-
-  // Store original json method
+  if (idempotencyStore.size >= MAX_IDEMPOTENCY_KEYS) {
+    return next(new ApiError(503, 'IDEMPOTENCY_CAPACITY', 'Idempotency capacity exhausted'));
+  }
+  const entry: { digest: string; timestamp: number; response?: string; status?: number } = { digest, timestamp: now };
+  idempotencyStore.set(cacheKey, entry);
   const originalJson = res.json.bind(res);
-  
-  // Override json to cache response
   res.json = (body: unknown) => {
-    // Only cache successful responses
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      // Resource management: only store if under limit
-      if (idempotencyStore.size < MAX_IDEMPOTENCY_KEYS) {
-        idempotencyStore.set(cacheKey, {
-          response: body,
-          timestamp: Date.now(),
-        });
-      } else {
-        // OWASP: Security Logging and Monitoring - Log resource limit issues
-        logger.warn('API_GATEWAY', 'INTERNAL_SERVER_ERROR', { 
-          errorCode: 'IDEMPOTENCY_LIMIT_REACHED' 
-        });
-      }
-    }
+    entry.response = JSON.stringify(body);
+    entry.status = res.statusCode;
+    entry.timestamp = Date.now();
     return originalJson(body);
   };
-
   next();
 }

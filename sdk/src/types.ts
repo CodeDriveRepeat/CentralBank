@@ -27,6 +27,7 @@ export enum ConditionType {
 }
 
 export interface TransferRequest {
+  signedTransaction: string;
   from: string;
   to: string;
   amount: number; // in cents
@@ -34,12 +35,15 @@ export interface TransferRequest {
 }
 
 export interface MintRequest {
+  justification: string;
   to: string;
   amount: number; // in cents
   idempotencyKey: string;
 }
 
 export interface ConditionalPaymentRequest {
+  payer: string;
+  signedTransaction: string;
   payee: string;
   amount: number; // in cents
   conditionType: ConditionType;

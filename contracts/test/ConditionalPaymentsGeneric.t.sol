@@ -67,6 +67,12 @@ contract ConditionalPaymentsGenericTest is Test {
         vm.prank(payer);
         payments.confirmDelivery(id, keccak256("proof"));
         assertEq(token.balanceOf(payee), 50_000);
+        vm.prank(payer);
+        vm.expectRevert(ConditionalPayments.PaymentNotPending.selector);
+        payments.confirmDelivery(id, keccak256("duplicate-proof"));
+        assertEq(token.balanceOf(payee), 50_000);
+        assertEq(token.balanceOf(address(payments)), 0);
+        assertEq(token.totalSupply(), 200_000);
     }
 
     function test_DeliveryCanBeConfirmedByOracle() public {
@@ -101,6 +107,32 @@ contract ConditionalPaymentsGenericTest is Test {
         vm.prank(payee);
         vm.expectRevert(ConditionalPayments.Unauthorized.selector);
         payments.confirmDelivery(id, keccak256("proof"));
+        assertEq(token.balanceOf(payer), 150_000);
+        assertEq(token.balanceOf(payee), 0);
+        assertEq(token.balanceOf(address(payments)), 50_000);
+        assertEq(token.totalSupply(), 200_000);
+        assertEq(uint256(payments.getPayment(id).status), uint256(IConditionalPayments.PaymentStatus.PENDING));
+    }
+
+    function test_DeliveryRejectsWrongConditionTypeWithoutPayout() public {
+        vm.prank(payer);
+        bytes32 id = payments.createConditionalPayment(
+            payee,
+            50_000,
+            IConditionalPayments.ConditionType.TIME_LOCK,
+            bytes32(block.timestamp + 7 days),
+            block.timestamp + 30 days,
+            arbiter,
+            keccak256("wrong-condition")
+        );
+        vm.prank(payer);
+        vm.expectRevert(ConditionalPayments.ConditionNotMet.selector);
+        payments.confirmDelivery(id, keccak256("invalid-delivery"));
+        assertEq(token.balanceOf(payer), 150_000);
+        assertEq(token.balanceOf(payee), 0);
+        assertEq(token.balanceOf(address(payments)), 50_000);
+        assertEq(token.totalSupply(), 200_000);
+        assertEq(uint256(payments.getPayment(id).status), uint256(IConditionalPayments.PaymentStatus.PENDING));
     }
 
     function test_TimeLockReleasesOnlyAfterUnlock() public {
@@ -118,6 +150,11 @@ contract ConditionalPaymentsGenericTest is Test {
 
         vm.expectRevert(ConditionalPayments.ConditionNotMet.selector);
         payments.releasePayment(id, bytes32("proof"));
+        assertEq(token.balanceOf(payer), 150_000);
+        assertEq(token.balanceOf(payee), 0);
+        assertEq(token.balanceOf(address(payments)), 50_000);
+        assertEq(token.totalSupply(), 200_000);
+        assertEq(uint256(payments.getPayment(id).status), uint256(IConditionalPayments.PaymentStatus.PENDING));
 
         vm.warp(unlock + 1);
         payments.releasePayment(id, bytes32("proof"));

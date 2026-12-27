@@ -64,6 +64,7 @@ contract HoldingLimitPolicyV2 is ITransferPolicyV2 {
     function availableCapacity(address account) public view returns (uint256) {
         if (exemptAccounts[account]) return type(uint256).max;
         uint256 limit = holdingLimits[account];
+        if (limit == 0) return type(uint256).max;
         uint256 balance = ledger.balanceOf(account);
         if (limit <= balance) return 0;
         return limit - balance;

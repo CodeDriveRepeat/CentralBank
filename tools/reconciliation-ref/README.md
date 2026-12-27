@@ -189,3 +189,12 @@ See `docs/json-schemas/reconciliation.schema.json` for complete batch format spe
 - **Data Retention**: Production environment retains data for 7 years per regulatory requirements
 - **Monitoring**: Implement external monitoring of `/health` and `/metrics` endpoints
 - **Backup**: Regular backups of storage data are recommended for all environments
+
+### Ingest totals and HTTP acceptance
+
+Successful `/ingest` responses retain `accepted` sequence IDs and `rejected` reasons and add `accepted_count`, `rejected_count`, `accepted_total_minor_units`, and `rejected_total_minor_units`. Totals are signed sums of each corresponding transaction's bounded integer amount; schema/batch limits keep arithmetic within JavaScript's safe integer range. Replayed sequences contribute to rejected totals and are not processed again. An invalid whole batch returns HTTP 400 with no processing; malformed JSON and `null` are also rejected with 400.
+
+`npm test` includes an actual child-server HTTP test using ephemeral port and test-memory storage. It verifies totals, replay/no double processing, invalid duplicate batches, malformed JSON, null input and graceful child-process shutdown. Signatures remain opaque reference strings: this is lab ingest/duplicate accounting evidence, not signature authentication, settlement execution or durable production reconciliation assurance.
+
+
+Ingest check/write processing is serialized within one server process, including asynchronous storage implementations; a failed ingest releases the queue. Concurrent identical requests therefore process a sequence once and report subsequent requests as duplicates. This does not provide atomicity across replicas or durable crash recovery. Only malformed request-body JSON is classified as HTTP 400; internal/storage SyntaxErrors remain HTTP 500. The HTTP fixture deliberately delays storage reads to overlap concurrent requests and verifies queue recovery after an injected storage error.

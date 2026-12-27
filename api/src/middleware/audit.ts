@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 import { logAuditEvent } from '../utils/logger.js';
 
@@ -6,8 +7,12 @@ import { logAuditEvent } from '../utils/logger.js';
  */
 export const auditMiddleware = (req: Request, res: Response, next: NextFunction) => {
   const startTime = Date.now();
-  const correlationId = req.headers['x-correlation-id'] as string ||
-    `api-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  const supplied = req.headers['x-correlation-id'];
+  const correlationId = typeof supplied === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(supplied)
+    ? supplied
+    : randomUUID();
+
+  res.setHeader('X-Correlation-Id', correlationId);
 
   // Add correlation ID to request for use in handlers
   (req as any).correlationId = correlationId;
@@ -17,14 +22,13 @@ export const auditMiddleware = (req: Request, res: Response, next: NextFunction)
     action: 'API_REQUEST_RECEIVED',
     actor: req.auth?.institutionId || 'anonymous',
     resource: 'api',
-    resourceId: req.url,
+    resourceId: correlationId,
     details: {
       method: req.method,
-      userAgent: req.get('User-Agent'),
-      ip: req.ip,
+      path: req.path,
     },
     result: 'success',
-  });
+  }, { correlationId });
 
   // Log the response when it's finished
   res.on('finish', () => {
@@ -34,14 +38,14 @@ export const auditMiddleware = (req: Request, res: Response, next: NextFunction)
       action: 'API_REQUEST_COMPLETED',
       actor: req.auth?.institutionId || 'anonymous',
       resource: 'api',
-      resourceId: req.url,
+      resourceId: correlationId,
       details: {
         method: req.method,
         statusCode: res.statusCode,
         duration,
       },
-      result: 'success',
-    });
+      result: res.statusCode >= 400 ? 'failure' : 'success',
+    }, { correlationId });
   });
 
   // Log errors
@@ -52,7 +56,7 @@ export const auditMiddleware = (req: Request, res: Response, next: NextFunction)
       action: 'API_REQUEST_ERROR',
       actor: req.auth?.institutionId || 'anonymous',
       resource: 'api',
-      resourceId: req.url,
+      resourceId: correlationId,
       details: {
         method: req.method,
         error: error.message,
@@ -60,7 +64,7 @@ export const auditMiddleware = (req: Request, res: Response, next: NextFunction)
       },
       result: 'failure',
       errorMessage: error.message,
-    });
+    }, { correlationId });
   });
 
   next();
@@ -75,7 +79,7 @@ export const authAuditMiddleware = (req: Request, res: Response, next: NextFunct
       action: 'AUTHENTICATION_SUCCESS',
       actor: req.auth!.institutionId,
       resource: 'auth',
-      resourceId: req.url,
+      resourceId: getCorrelationId(req),
       details: {
         method: req.method,
       },
@@ -90,7 +94,7 @@ export const authAuditMiddleware = (req: Request, res: Response, next: NextFunct
  * Helper function to get correlation ID from request
  */
 export const getCorrelationId = (req: Request): string => {
-  return (req as any).correlationId || `fallback-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return (req as any).correlationId || randomUUID();
 };
 
 /**

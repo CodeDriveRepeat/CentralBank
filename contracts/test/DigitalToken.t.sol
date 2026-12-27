@@ -66,6 +66,8 @@ contract DigitalTokenTest is Test {
         vm.prank(alice);
         vm.expectRevert(DigitalToken.Unauthorized.selector);
         token.mint(alice, 1, keccak256("unauthorized"));
+        assertEq(token.balanceOf(alice), 0);
+        assertEq(token.totalSupply(), 0);
     }
 
     function test_BurnRejectsNonBurner() public {
@@ -75,6 +77,8 @@ contract DigitalTokenTest is Test {
         vm.prank(alice);
         vm.expectRevert(DigitalToken.Unauthorized.selector);
         token.burn(alice, 1, keccak256("unauthorized-burn"));
+        assertEq(token.balanceOf(alice), 100);
+        assertEq(token.totalSupply(), 100);
     }
 
     function test_IdempotencyKeyCannotBeReused() public {

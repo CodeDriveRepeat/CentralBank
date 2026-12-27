@@ -1,55 +1,23 @@
 import axios from 'axios';
-
-const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-// Request interceptor for authentication
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('centralbank_admin_token');
+export interface Identity { institutionId: string; institutionName: string; roles: string[]; permissions: string[]; keyId: string; }
+const apiClient = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1', timeout: 30000, headers: { 'Content-Type': 'application/json' } });
+apiClient.interceptors.request.use(config => {
+  const token = sessionStorage.getItem('centralbank_admin_token');
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+    if (sessionStorage.getItem('centralbank_credential_kind') === 'api-key') config.headers['X-API-Key'] = token;
+    else config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
-
-// Response interceptor for error handling
-apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('centralbank_admin_token');
-      window.location.href = '/login';
-    }
-    return Promise.reject(error);
-  }
-);
-
+apiClient.interceptors.response.use(response => response, error => Promise.reject(new Error(error.response?.data?.error?.message || error.message || 'Gateway request failed')));
+export async function readData<T>(path: string): Promise<T> {
+  const response = await apiClient.get(path);
+  if (response.data.success !== true) throw new Error('Gateway did not confirm this request');
+  return response.data.data;
+}
+export async function writeData(path: string, body: Record<string, unknown> = {}) {
+  const response = await apiClient.post(path, body);
+  if (response.data.success !== true) throw new Error('Gateway did not confirm this operation');
+  return response.data.data ?? { message: response.data.message || 'Operation accepted by gateway' };
+}
 export default apiClient;
-
-export interface AuditEvent {
-  id: string;
-  timestamp: string;
-  actor: string;
-  action: string;
-  details: any;
-  correlationId: string;
-}
-
-export interface SystemStatus {
-  health: 'OK' | 'DEGRADED' | 'CRITICAL';
-  network: 'ACTIVE' | 'INACTIVE';
-  mintingEnabled: boolean;
-  reserveBalance: string;
-  escrowBalance: string;
-}
-
-export interface KeyInfo {
-  keyId: string;
-  role: string;
-  status: 'ACTIVE' | 'REVOKED';
-  lastRotated: string;
-}

@@ -74,8 +74,13 @@ class GovernanceService {
   ): KeyMetadata {
     const authorizer = this.keys.get(authorizedBy);
     
-    if (!authorizer || authorizer.status !== KeyStatus.ACTIVE) {
+    if (!authorizer || authorizer.status !== KeyStatus.ACTIVE || Date.now() >= authorizer.expiresAt) {
       throw new GovernanceError('UNAUTHORIZED', 'Invalid or inactive authorizer key');
+    }
+
+    if (this.keys.has(metadata.keyId)) throw new GovernanceError('KEY_EXISTS', 'Key ID already exists');
+    if (!Number.isFinite(metadata.expiresAt) || metadata.expiresAt <= Date.now()) {
+      throw new GovernanceError('KEY_EXPIRED', 'New key expiry must be in the future');
     }
 
     // Hierarchy enforcement: Only higher roles can authorize lower roles
@@ -113,11 +118,14 @@ class GovernanceService {
       throw new GovernanceError('UNAUTHORIZED', 'Not authorized to rotate this key');
     }
 
+    this.validateKeyUsage(oldKeyId, oldKey.role);
+    const newKeyId = `${oldKey.keyId}-rot-${Date.now()}`;
+    if (this.keys.has(newKeyId)) throw new GovernanceError('KEY_EXISTS', 'Rotation key ID already exists');
     oldKey.status = KeyStatus.ROTATED;
     
     const newKey: KeyMetadata = {
       ...oldKey,
-      keyId: `${oldKey.keyId}-rot-${Date.now()}`,
+      keyId: newKeyId,
       publicKey: newPublicKey,
       status: KeyStatus.ACTIVE,
       createdAt: Date.now(),
@@ -172,7 +180,7 @@ class GovernanceService {
       throw new GovernanceError('KEY_INACTIVE', `Key status is ${key.status}`);
     }
 
-    if (Date.now() > key.expiresAt) {
+    if (Date.now() >= key.expiresAt) {
       throw new GovernanceError('KEY_EXPIRED', 'Key has expired');
     }
 
@@ -193,6 +201,7 @@ class GovernanceService {
   }
 
   private canManage(authorizer: KeyMetadata, target: KeyMetadata): boolean {
+    if (authorizer.status !== KeyStatus.ACTIVE || Date.now() >= authorizer.expiresAt) return false;
     if (authorizer.role === KeyRole.ROOT) return true;
     if (authorizer.ownerId === target.ownerId && authorizer.role === target.role) return true;
     return this.canAuthorize(authorizer.role, target.role);
@@ -208,7 +217,8 @@ class GovernanceService {
   }
 
   public getKey(keyId: string): KeyMetadata | undefined {
-    return this.keys.get(keyId);
+    const key = this.keys.get(keyId);
+    return key ? { ...key } : undefined;
   }
 }
 

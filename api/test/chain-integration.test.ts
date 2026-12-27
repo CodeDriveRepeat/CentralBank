@@ -26,8 +26,8 @@ describe.skipIf(!configured)('gateway calldata against deployed contracts', () =
   let token: ethers.Contract;
   let holder: ethers.Wallet;
 
-  const bank = '0x00000000000000000000000000000000000000b1';
-  const individual = '0x00000000000000000000000000000000000000a1';
+  const bank = ethers.Wallet.createRandom().address;
+  const individual = ethers.Wallet.createRandom().address;
 
   function keyFor(label: string): string {
     return ethers.keccak256(ethers.toUtf8Bytes(label));
