@@ -1,18 +1,7 @@
-# CI Checks for Copilot Instruction Integrity
+# Agent guidance integrity
 
-These checks ensure Copilot guardrails cannot be bypassed.
+[AGENTS.md](../AGENTS.md) owns shared project rules. [copilot-instructions.md](copilot-instructions.md) is the editor adapter; `.agents/roles/` contains review briefs and `.agents/skills/` contains skill entrypoints.
 
-## Enforced Rules
-- copilot-instructions.md must exist
-- No weakening language such as "best effort" or "optional"
-- No TODO or placeholder language allowed
-- File changes require security review approval
+Run `python3 scripts/validate-agent-guidance.py` and `python3 scripts/validate-agent-guidance.py --self-test` from the repository root. The [workflow](workflows/copilot-instructions-integrity.yml) runs the same structural check in CI. It checks required entrypoints, relative Markdown links, matching skill names and descriptions, and links back to project authority. It does not infer safety from banned words or from repeated policy slogans.
 
-## Example GitHub Actions Rule
-```yaml
-- name: Enforce Copilot Instructions Integrity
-  run: |
-    set -e
-    test -f .github/copilot-instructions.md
-    grep -i "todo\|placeholder\|optional" .github/copilot-instructions.md && exit 1 || true
-```
+This check does not approve a policy change, enforce CODEOWNERS/branch protection, establish live skill auto-discovery, or certify security or compliance. Maintainers review changes through the repository's normal PR process.
