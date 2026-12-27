@@ -1,0 +1,23 @@
+[Unit]
+Description=CentralBank isolated reference lab api
+PartOf=centralbank-lab.target
+Requires=centralbank-initialize.service
+After=centralbank-initialize.service
+BindsTo=centralbank-ledger.service
+
+[Service]
+User=centralbank
+Group=centralbank
+StateDirectory=centralbank-lab
+StateDirectoryMode=0700
+Environment=PATH=/opt/centralbank-tools/bin:/usr/bin:/bin
+WorkingDirectory=/var/lib/centralbank-lab
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+EnvironmentFile=/var/lib/centralbank-lab/api.env
+ExecStart=/opt/centralbank-tools/bin/node /opt/centralbank/api/dist/index.js
+Restart=on-failure
+RestartSec=3

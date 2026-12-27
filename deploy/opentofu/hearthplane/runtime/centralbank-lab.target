@@ -1,0 +1,8 @@
+[Unit]
+Description=CentralBank isolated reference MVP lab
+Requires=centralbank-web.service
+After=network-online.target
+Wants=network-online.target
+
+[Install]
+WantedBy=multi-user.target
