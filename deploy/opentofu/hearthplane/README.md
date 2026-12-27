@@ -6,7 +6,7 @@ This is a development lab with public Anvil accounts and demonstration instituti
 
 ## Deploy
 
-Build the current Hearthplane provider/tools, start the portal as your ordinary desktop user using the direct QEMU backend, and open **Cloud Shell → CentralBank reference MVP lab**. Cloud Shell supplies the provider mirror, owner session, an administrator SSH keypair and a checksum-pinned Ubuntu image. Select `kvm` on a qualified Linux host, `whpx` on a qualified Windows host, or `tcg` for software emulation in `terraform.tfvars`:
+Build the current Hearthplane provider/tools, start the portal as your ordinary desktop user using the direct QEMU backend, and open **Cloud Shell → CentralBank institutional reference lab**. Cloud Shell supplies the provider mirror, owner session, an administrator SSH keypair and a checksum-pinned Ubuntu image. Select `kvm` on a qualified Linux host, `whpx` on a qualified Windows host, or `tcg` for software emulation in `terraform.tfvars`:
 
 ```hcl
 accelerator = "tcg"
