@@ -37,6 +37,8 @@ Institutional identity / Permissioning
 - **Emergency recovery:** global pause blocks transfers, minting and burning through the governed ledger issuance-policy hook. Resume requires explicit proposal and confirmation by a distinct on-chain authority. Proposal success leaves transfers and issuance paused.
 - **Governance/audit:** institutional authorization, key lifecycle, request signing, bounded process-local replay/idempotency controls and real local audit reads.
 
+Follow the [illustrated role guide](docs/user-guide.md) in English, French, German or Bulgarian for role-based dashboard workflows.
+
 See [contract architecture](docs/smart-contracts-architecture.md) for wiring and [the dashboard](dashboard/README.md) and [SDK](sdk/README.md) for operator/client behavior.
 
 ## Deployment profiles

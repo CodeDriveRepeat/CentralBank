@@ -31,7 +31,9 @@
     "escrow": "Gestion des Séquestres",
     "security": "Sécurité et Clés",
     "audit": "Journal d'Audit",
-    "logout": "Déconnexion"
+    "logout": "Déconnexion",
+    "bank": "Opérations bancaires",
+    "wallets": "Enregistrement des portefeuilles"
   },
   "dashboard": {
     "title": "Tableau de Bord de Contrôle Souverain BCE",

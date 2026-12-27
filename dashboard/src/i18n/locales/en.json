@@ -31,7 +31,9 @@
     "escrow": "Escrow Management",
     "security": "Security & Keys",
     "audit": "Audit Log",
-    "logout": "Logout"
+    "logout": "Logout",
+    "bank": "Bank Operations",
+    "wallets": "Wallet Onboarding"
   },
   "dashboard": {
     "title": "ECB Sovereign Control Dashboard",

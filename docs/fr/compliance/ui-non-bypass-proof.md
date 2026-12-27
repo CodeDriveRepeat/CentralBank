@@ -1,5 +1,7 @@
 # Preuve d'audit : Non-contournement de l'UI et autorité du Backend
 
+> Exemples de conception historiques, et non preuves de recette exécutée. Les points de terminaison, événements, signatures d’export et garanties ci-dessous ne décrivent pas la passerelle actuelle. Consultez le [guide actuel par rôle](../../translations/fr/user-guide.md) et les [critères vérifiés](../../dashboard-rbac-acceptance.md).
+
 ## 1. Introduction
 
 Ce document fournit des preuves vérifiables que **l'interface opérateur de la BCE CBDT** est une couche de présentation non autoritaire. Toute l'autorité souveraine, l'application de la sécurité et la validation des politiques résident exclusivement dans le backend du **Plan de Règlement Fermé (PRF)**.

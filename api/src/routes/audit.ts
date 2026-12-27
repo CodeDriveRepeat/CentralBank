@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 const router = Router();
 
-// All routes require authentication and admin role
+// Audit readers require an authorized role and per-route audit_read permission.
 router.use(authenticate);
-router.use(requireRole('ECB_ADMIN'));
+router.use(requireRole('ECB_ADMIN', 'AUDITOR'));
 
 /**
  * Query audit logs schema

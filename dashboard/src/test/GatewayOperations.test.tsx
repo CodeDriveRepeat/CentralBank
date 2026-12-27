@@ -10,6 +10,12 @@ import { Audit } from '../pages/Audit';
 import App from '../App';
 import { Dashboard } from '../pages/Dashboard';
 import { AuthProvider } from '../hooks/useAuth';
+import { BrowserRouter } from 'react-router-dom';
+async function renderAdmin(page: React.ReactElement) {
+  sessionStorage.setItem('centralbank_admin_token', 'admin-fixture');
+  render(<AuthProvider>{page}</AuthProvider>);
+  await screen.findByRole('button', { name: 'Mint CBDT' });
+}
 const address = `0x${'a'.repeat(40)}`;
 function fields(title: string, values: Record<string, string>) {
   const section = screen.getByRole('heading', { name: title }).closest('section')!;
@@ -31,7 +37,7 @@ describe('Mounted operator requests and error feedback', () => {
       await new Promise<void>(resolve => { release = resolve; });
       return HttpResponse.json({ success: true, data: { txHash: 'fixture-confirmed-hash' } }, { status: 201 });
     }));
-    render(<MonetaryOps />);
+    await renderAdmin(<MonetaryOps />);
     fields('Mint CBDT', { 'Recipient address': address, 'Amount in minor units': '100' }); confirm();
     await waitFor(() => expect(submitted?.amount).toBe(100));
     expect(submitted).toEqual({ to: address, amount: 100, justification: 'Isolated fixture legal authority', idempotencyKey: expect.any(String) });
@@ -48,7 +54,7 @@ describe('Mounted operator requests and error feedback', () => {
       expect(body).toEqual({ from: address, amount: 200, idempotencyKey: expect.any(String) });
       return HttpResponse.json({ error: { message: 'Receipt unavailable' } }, { status: 502 });
     }));
-    render(<MonetaryOps />);
+    await renderAdmin(<MonetaryOps />);
     fields('Burn CBDT', { 'Source address': address, 'Amount in minor units': '200' }); confirm();
     expect(await screen.findByRole('alert')).toHaveTextContent('Receipt unavailable');
     expect(screen.queryByText(/Gateway acknowledged/)).not.toBeInTheDocument();
@@ -61,7 +67,7 @@ describe('Mounted operator requests and error feedback', () => {
     { title: 'Confirm ledger resume', path: '/admin/system/confirm-unpause', body: {} },
   ])('maps $title to its real global transfer endpoint', async ({ title, path, body }) => {
     server.use(http.post(`*${path}`, async ({ request }) => { expect(await request.json()).toEqual(body); return HttpResponse.json({ success: true, data: { action: 'fixture-response' } }); }));
-    render(<MonetaryOps />); fields(title, {}); confirm(); expect(await screen.findByText('fixture-response', { exact: true })).toBeInTheDocument();
+    await renderAdmin(<MonetaryOps />); fields(title, {}); confirm(); expect(await screen.findByText('fixture-response', { exact: true })).toBeInTheDocument();
   });
   it('shows the proposal state without automatically confirming or claiming recovery', async () => {
     let confirmations = 0;
@@ -69,7 +75,7 @@ describe('Mounted operator requests and error feedback', () => {
       http.post('*/admin/system/propose-unpause', () => HttpResponse.json({ success: true, data: { status: 'proposed', action: 'unpause_proposed', txHash: 'proposal-receipt' } })),
       http.post('*/admin/system/confirm-unpause', () => { confirmations++; return HttpResponse.json({ error: { message: 'Distinct recovery authority unavailable' } }, { status: 502 }); }),
     );
-    render(<MonetaryOps />); fields('Propose ledger resume', {}); confirm();
+    await renderAdmin(<MonetaryOps />); fields('Propose ledger resume', {}); confirm();
     expect(await screen.findByText('proposed', { exact: true })).toBeInTheDocument();
     expect(confirmations).toBe(0);
     expect(screen.getByText(/transfers and issuance remain paused until confirmation succeeds/)).toBeInTheDocument();
@@ -128,13 +134,13 @@ describe('Mounted operator requests and error feedback', () => {
     sessionStorage.setItem('centralbank_admin_token', 'participant-fixture');
     history.replaceState({}, '', '/monetary');
     render(<App />);
-    expect(await screen.findByText(/System status requires an administrative role/)).toBeInTheDocument();
+    expect(await screen.findByText(/Global system status is restricted/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mint CBDT' })).not.toBeInTheDocument();
   });
   it('renders observed status cards and keeps raw diagnostics collapsed', async () => {
     sessionStorage.setItem('centralbank_admin_token', 'admin-fixture');
     server.use(http.get('*/api/v1/admin/system/status', () => HttpResponse.json({ success: true, data: { blockchain: { blockNumber: 42 }, token: { totalSupply: '12345', isPaused: true } } })));
-    render(<AuthProvider><Dashboard /></AuthProvider>);
+    render(<AuthProvider><BrowserRouter><Dashboard /></BrowserRouter></AuthProvider>);
     expect(await screen.findByText('12,345')).toBeInTheDocument();
     expect(screen.getByText('Paused')).toBeInTheDocument();
     expect(screen.getByText('42')).toBeInTheDocument();

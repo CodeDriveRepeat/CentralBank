@@ -9,7 +9,7 @@ import {
   broadcastSignedDisputeResolution,
 } from '../services/signedTransaction.js';
 import { parameters } from '../config/parameters.js';
-import { authenticate, requirePermission } from '../middleware/auth.js';
+import { authenticate, requirePermission, requireRole } from '../middleware/auth.js';
 import { validate, asyncHandler, NotFoundError, ValidationError } from '../middleware/errors.js';
 import { idempotency, strictRateLimiter } from '../middleware/common.js';
 import { logAuditEvent } from '../utils/logger.js';
@@ -35,7 +35,7 @@ function assertRoutePaymentId(routeId: string | undefined, bodyId: string): void
   }
 }
 
-router.post('/', requirePermission('conditional_payments'), strictRateLimiter, validate(createConditionalPaymentSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
+router.post('/', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(createConditionalPaymentSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof createConditionalPaymentSchema>;
   const { payer, payee, amount, conditionType, conditionData, expiresAt, arbiter, idempotencyKey, signedTransaction } = body;
   const conditionTypeEnum = ConditionType[conditionType as keyof typeof ConditionType];
@@ -70,7 +70,7 @@ router.get('/:paymentId', requirePermission('read'), validate(getPaymentSchema, 
   }
 }));
 
-router.post('/:paymentId/confirm-delivery', requirePermission('conditional_payments'), strictRateLimiter, validate(confirmDeliverySchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:paymentId/confirm-delivery', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(confirmDeliverySchema), asyncHandler(async (req: Request, res: Response) => {
   const { paymentId, proof, payer, signedTransaction } = req.body as z.infer<typeof confirmDeliverySchema>;
   assertRoutePaymentId(req.params.paymentId, paymentId);
   const payment = await blockchainService.getPayment(paymentId);
@@ -82,7 +82,7 @@ router.post('/:paymentId/confirm-delivery', requirePermission('conditional_payme
   res.json({ success: true, data: { paymentId, action: 'delivery_confirmed', ...result } });
 }));
 
-router.post('/:paymentId/release', requirePermission('conditional_payments'), strictRateLimiter, validate(releasePaymentSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:paymentId/release', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(releasePaymentSchema), asyncHandler(async (req: Request, res: Response) => {
   const { paymentId, proof } = req.body as z.infer<typeof releasePaymentSchema>;
   assertRoutePaymentId(req.params.paymentId, paymentId);
   const payment = await blockchainService.getPayment(paymentId);
@@ -94,7 +94,7 @@ router.post('/:paymentId/release', requirePermission('conditional_payments'), st
   res.json({ success: true, data: { paymentId, action: 'released', ...result } });
 }));
 
-router.post('/:paymentId/cancel', requirePermission('conditional_payments'), strictRateLimiter, validate(refundPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:paymentId/cancel', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(refundPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
   const { paymentId, reason, payer, signedTransaction } = req.body as z.infer<typeof refundPaymentSchema>;
   assertRoutePaymentId(req.params.paymentId, paymentId);
   const payment = await blockchainService.getPayment(paymentId);
@@ -106,7 +106,7 @@ router.post('/:paymentId/cancel', requirePermission('conditional_payments'), str
   res.json({ success: true, data: { paymentId, action: 'cancelled', ...result } });
 }));
 
-router.post('/:paymentId/dispute', requirePermission('conditional_payments'), strictRateLimiter, validate(disputePaymentSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:paymentId/dispute', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(disputePaymentSchema), asyncHandler(async (req: Request, res: Response) => {
   const { paymentId, reason, actor, signedTransaction } = req.body as z.infer<typeof disputePaymentSchema>;
   assertRoutePaymentId(req.params.paymentId, paymentId);
   const payment = await blockchainService.getPayment(paymentId);
@@ -119,7 +119,7 @@ router.post('/:paymentId/dispute', requirePermission('conditional_payments'), st
   res.json({ success: true, data: { paymentId, action: 'disputed', reason, ...result } });
 }));
 
-router.post('/:paymentId/resolve', requirePermission('conditional_payments'), strictRateLimiter, validate(resolveDisputeSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:paymentId/resolve', requirePermission('conditional_payments'), requireRole('ECB_ADMIN', 'BANK_OPERATOR'), strictRateLimiter, validate(resolveDisputeSchema), asyncHandler(async (req: Request, res: Response) => {
   const { paymentId, releaseToPayee, arbiter, signedTransaction } = req.body as z.infer<typeof resolveDisputeSchema>;
   assertRoutePaymentId(req.params.paymentId, paymentId);
   const payment = await blockchainService.getPayment(paymentId);

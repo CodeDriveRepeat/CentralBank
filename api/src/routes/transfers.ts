@@ -166,6 +166,7 @@ router.get('/escrow/:account', requirePermission('read'), asyncHandler(async (re
 router.post(
   '/',
   requirePermission('transfer'),
+  requireRole('ECB_ADMIN', 'BANK_OPERATOR'),
   strictRateLimiter,
   validate(transferSchema),
   idempotency,
@@ -195,7 +196,7 @@ router.post(
   })
 );
 
-router.post('/waterfall', requirePermission('waterfall'), strictRateLimiter, validate(executeWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
+router.post('/waterfall', requirePermission('waterfall'), requireRole('ECB_ADMIN', 'NCB_OPERATOR', 'BANK_OPERATOR'), strictRateLimiter, validate(executeWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof executeWaterfallSchema>;
   const { wallet, idempotencyKey } = body;
   const correlationId = generateCorrelationId('waterfall');
@@ -205,7 +206,7 @@ router.post('/waterfall', requirePermission('waterfall'), strictRateLimiter, val
   res.json({ success: true, data: { wallet, operation: 'waterfall', ...result } });
 }));
 
-router.post('/reverse-waterfall', requirePermission('waterfall'), strictRateLimiter, validate(executeReverseWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
+router.post('/reverse-waterfall', requirePermission('waterfall'), requireRole('ECB_ADMIN', 'NCB_OPERATOR', 'BANK_OPERATOR'), strictRateLimiter, validate(executeReverseWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof executeReverseWaterfallSchema>;
   const { wallet, amount, idempotencyKey } = body;
   const correlationId = generateCorrelationId('reverse-waterfall');

@@ -13,14 +13,18 @@ npm install @centralbank/bank-sdk
 ```typescript
 import { CentralBankClient, WalletType } from '@centralbank/bank-sdk';
 
-// Initialize client
+// Bank operations require BANK_OPERATOR and the operation permission.
 const client = new CentralBankClient({
   apiUrl: 'https://centralbank.local',
   apiKey: 'your-bank-api-key',
 });
 
-// Register a customer wallet
-const wallet = await client.registerWallet({
+// Onboarding requires a separate PSP_OPERATOR credential with register_wallet.
+const onboardingClient = new CentralBankClient({
+  apiUrl: 'https://centralbank.local',
+  apiKey: 'your-psp-api-key',
+});
+const wallet = await onboardingClient.registerWallet({
   address: '0x1234...',
   type: WalletType.INDIVIDUAL,
   kycHash: '0xabcd...', // SHA256 hash of KYC data
@@ -41,13 +45,15 @@ console.log(`Transfer completed: ${transfer.txHash}`);
 
 - ✅ **Full TypeScript support** with type definitions
 - ✅ **Idempotency** built-in for all write operations
-- ✅ **ECB compliance** - holding limits, waterfall, conditional payments
+- ✅ **Reference policy controls** - holding limits, waterfall, conditional payments
 - ✅ **Error handling** with detailed error messages
 - ✅ **Auto-retry** for network failures
 - ✅ **Wallet management** - register, activate, deactivate
 - ✅ **Transfers** - send CBDT with holding limit enforcement
 - ✅ **Conditional payments** - escrow with delivery confirmation
 - ✅ **Waterfall operations** - automatic excess sweeping
+
+See the [illustrated role guide](../docs/user-guide.md) for gateway roles and permissions. Wallet writes require `PSP_OPERATOR` or `ECB_ADMIN`; payer-signed transfers and conditional-payment writes require `BANK_OPERATOR` or `ECB_ADMIN`. Operation permissions remain required. `AUDITOR` is strictly read-only, even with mixed roles or wildcard permissions.
 
 ## API Reference
 

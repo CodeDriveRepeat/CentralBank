@@ -2,7 +2,7 @@
 
 CentralBank has one supported implementation: `TokenLedgerV2` with scoped controllers, composed policy, `WalletRegistry`, `ConditionalPayments` and institutional governance. The historical `V2` suffix is a source identifier, not a runtime choice. The all-in-one token deployment and its compatibility paths are retired. `/api/v1` is the unchanged HTTP API version.
 
-The current cutover is a research deployment reset, not a live-data migration. Use fresh disposable deployments and new generated configuration. [Current acceptance evidence](modular-cutover-evidence-2026-12-27.md) remains pending until the coordinator records fresh tests and chain observations for the exact candidate. [Historical evidence](mvp-evidence-2026-12-27.md) is not proof of this implementation.
+The current cutover is a research deployment reset, not a live-data migration. Use fresh disposable deployments and new generated configuration. [Current acceptance evidence](modular-cutover-evidence-2026-12-27.md) records accepted isolated modular-only reference MVP behavior for the verified candidate. [Historical evidence](mvp-evidence-2026-12-27.md) is not proof of this implementation.
 
 ## Responsibilities and trust boundaries
 

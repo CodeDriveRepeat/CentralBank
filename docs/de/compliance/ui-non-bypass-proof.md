@@ -1,5 +1,7 @@
 # Audit-Nachweis: UI-Nicht-Umgehbarkeit und Backend-Autorität
 
+> Historische Entwurfsbeispiele, keine ausgeführten Abnahmenachweise. Die folgenden Endpunkte, Ereignisse, Exportsignaturen und Zusicherungen beschreiben nicht das aktuelle Gateway. Verwenden Sie die [aktuelle Rollenanleitung](../../translations/de/user-guide.md) und die [geprüften Abnahmekriterien](../../dashboard-rbac-acceptance.md).
+
 ## 1. Einleitung
 
 Dieses Dokument liefert verifizierbare Nachweise dafür, dass die **CBDT EZB-Operator-Schnittstelle** eine nicht-autoritative Präsentationsebene ist. Die gesamte hoheitliche Autorität, Sicherheitsdurchsetzung und Richtlinienvalidierung liegt ausschließlich im Backend der **Geschlossenen Abwicklungsebene (GAE)**.
