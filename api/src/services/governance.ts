@@ -203,6 +203,10 @@ class GovernanceService {
     return hierarchy.indexOf(role) < hierarchy.indexOf(requiredRole);
   }
 
+  public listKeys(): KeyMetadata[] {
+    return Array.from(this.keys.values(), key => ({ ...key }));
+  }
+
   public getKey(keyId: string): KeyMetadata | undefined {
     return this.keys.get(keyId);
   }

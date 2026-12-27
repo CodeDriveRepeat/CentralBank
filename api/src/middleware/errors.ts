@@ -62,11 +62,12 @@ export function validate<T>(schema: ZodSchema<T>, source: 'body' | 'query' | 'pa
   return (req: Request, _res: Response, next: NextFunction) => {
     try {
       const data = schema.parse(req[source]);
-      req[source] = data;
+      // Express 5 exposes query through a getter; retain the parsed/coerced value.
+      Object.defineProperty(req, source, { value: data, writable: true, enumerable: true, configurable: true });
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        next(new ValidationError('Request validation failed', error.errors));
+        next(new ValidationError('Request validation failed', error.issues));
       } else {
         next(error);
       }

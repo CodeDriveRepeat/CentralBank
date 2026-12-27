@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuditService, IdempotencyService } from '../services/csp.services';
 import { AuditEvent } from '../types';
+import { governanceService } from '../../services/governance.js';
 
 export class EcbController {
   // Mocking blockchain state for CSP logic demonstration
@@ -157,6 +158,11 @@ export class EcbController {
       return { participantId, status: 'isolated' };
     });
     res.status(result.status).json(result.body);
+  }
+
+  static async listKeys(_req: Request, res: Response) {
+    const keys = governanceService.listKeys();
+    res.json({ keys, total: keys.length });
   }
 
   static async getAuditEvents(req: Request, res: Response) {

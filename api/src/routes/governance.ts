@@ -94,11 +94,9 @@ router.post(
 router.get(
   '/keys',
   asyncHandler(async (_req: Request, res: Response) => {
-    // In a real app, this would query a database
-    // For now, we'll return a placeholder or implement a list method in GovernanceService
     res.json({
       success: true,
-      message: 'Key listing requires database integration',
+      data: governanceService.listKeys(),
     });
     return;
   })

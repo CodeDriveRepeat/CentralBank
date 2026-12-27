@@ -201,3 +201,17 @@ Operations are recorded with actor/institution identity, action, resource, times
 ## Positioning
 
 CentralBank is an independent open-source reference implementation. The `eurosystem-reference` profile is informed by published Eurosystem concepts; the project is not issued, endorsed, sponsored, or operated by the ECB, Eurosystem, or any national central bank.
+
+
+## Key inventory and audit queries
+
+The mounted institutional gateway provides these authenticated admin reads:
+
+- `GET /api/v1/governance/keys` returns `{ success: true, data: KeyMetadata[] }` from the existing in-memory governance registry, including rotated and revoked records. It retains the admin and issuing-key checks. This is reference-process metadata, not a durable KMS/HSM inventory.
+- `GET /api/v1/audit/logs` reads `logs/audit.log` with validated filters and integer pagination (`limit` 1–1000, `offset` >= 0). Dates must be ISO timestamps with a timezone.
+- `GET /api/v1/audit/transactions/:correlationId` reads actual matching events, matching the log's `correlationId` or legacy `resourceId`. It returns `events` and `pagination` with the real total; at most 1,000 events are returned. Use `/audit/logs?correlationId=...&offset=...` for further pages.
+- `GET /api/v1/audit/summary` derives totals, action/result counts, and recent-hour/day/week counts from the current log file. It no longer returns illustrative statistics.
+
+Audit reads require admin role and `audit_read`. A log that has not been created yields empty results. Permission errors, malformed records, invalid timestamps, stream errors, or scans exceeding 100,000 lines fail explicitly rather than report partial or fabricated evidence. Counts cover only the current file, not rotated archives or other gateway replicas. Append-only durable audit storage remains a production gate.
+
+The separate `src/csp` demonstration router is **not mounted by `src/index.ts`**. Its `/ecb/keys` read now lists governance-registry metadata for its existing admin/auditor demo roles. Its monetary operations, audit read, identity-header handling and rotation are still demonstrations; do not expose that router as a production gateway or treat it as ledger execution evidence.

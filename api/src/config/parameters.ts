@@ -49,7 +49,7 @@ export function loadParameters(): Parameters {
     return parsed;
   } catch (err) {
     if (err instanceof z.ZodError) {
-      const pretty = err.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+      const pretty = err.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
       throw new Error(`Parameters validation failed (${filePath}): ${pretty}`);
     }
     throw new Error(`Failed to load parameters from ${filePath}: ${err}`);

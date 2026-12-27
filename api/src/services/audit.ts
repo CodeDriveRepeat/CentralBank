@@ -1,17 +1,41 @@
 import fs from 'fs';
 import readline from 'readline';
 import path from 'path';
-import { logger, logAuditEvent, AuditAction } from '../utils/logger.js';
+import { logAuditEvent, AuditAction } from '../utils/logger.js';
 
 /**
  * Audit service for managing transaction and system audit logs
  */
 export class AuditService {
-  /**
-   * Query audit logs from the log file.
-   * This is a production-grade implementation that reads the log file line-by-line
-   * to avoid memory issues with large log files.
-   */
+  private async *readLogs() {
+    const logPath = path.resolve('logs/audit.log');
+    try {
+      await fs.promises.access(logPath, fs.constants.R_OK);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+
+    const fileStream = fs.createReadStream(logPath);
+    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
+    let linesScanned = 0;
+    try {
+      for await (const line of rl) {
+        // Fail explicitly rather than presenting a truncated audit as complete.
+        if (++linesScanned > 100000) throw new Error('Audit scan limit reached');
+        if (!line.trim()) continue;
+        const entry = JSON.parse(line);
+        if (!entry || typeof entry.timestamp !== 'string' || !Number.isFinite(Date.parse(entry.timestamp))) {
+          throw new Error('Invalid audit log timestamp');
+        }
+        yield entry;
+      }
+    } finally {
+      rl.close();
+      fileStream.destroy();
+    }
+  }
+
   async queryLogs(filters: {
     startDate?: string;
     endDate?: string;
@@ -23,73 +47,48 @@ export class AuditService {
     limit: number;
     offset: number;
   }): Promise<{ logs: any[]; total: number }> {
-    const logPath = path.resolve('logs/audit.log');
     const logs: any[] = [];
-    let totalMatching = 0;
+    let total = 0;
+    const startTime = filters.startDate ? Date.parse(filters.startDate) : -Infinity;
+    const endTime = filters.endDate ? Date.parse(filters.endDate) : Infinity;
 
-    try {
-      await fs.promises.access(logPath, fs.constants.R_OK);
-    } catch {
-      return { logs: [], total: 0 };
+    for await (const entry of this.readLogs()) {
+      const time = Date.parse(entry.timestamp);
+      if (time < startTime || time > endTime) continue;
+      if (filters.userId && entry.actor !== filters.userId) continue;
+      if (filters.action && entry.action !== filters.action) continue;
+      if (filters.resource && entry.resource !== filters.resource) continue;
+      if (filters.result && entry.result !== filters.result) continue;
+      if (filters.correlationId && entry.correlationId !== filters.correlationId && entry.resourceId !== filters.correlationId) continue;
+      if (total >= filters.offset && logs.length < filters.limit) logs.push(entry);
+      total++;
     }
+    return { logs, total };
+  }
 
-    const fileStream = fs.createReadStream(logPath);
-    const rl = readline.createInterface({
-      input: fileStream,
-      crlfDelay: Infinity
-    });
-
-    const startTime = filters.startDate ? new Date(filters.startDate).getTime() : 0;
-    const endTime = filters.endDate ? new Date(filters.endDate).getTime() : Infinity;
-
-    // Resource management: limit the total number of lines scanned to prevent DoS on massive log files.
-    // 100,000 lines is a reasonable upper bound for a single request in this context.
-    const MAX_LINES_TO_SCAN = 100000;
-    let linesScanned = 0;
-
-    try {
-      for await (const line of rl) {
-        linesScanned++;
-        if (linesScanned > MAX_LINES_TO_SCAN) {
-          logger.warn('AUDIT_SERVICE', 'INTERNAL_SERVER_ERROR', { 
-            errorCode: 'SCAN_LIMIT_REACHED',
-            details: { maxLines: MAX_LINES_TO_SCAN, filters }
-          });
-          break;
-        }
-
-        if (!line.trim()) continue;
-        try {
-          const entry = JSON.parse(line);
-          const entryTime = new Date(entry.timestamp).getTime();
-
-          // Apply filters
-          if (entryTime < startTime || entryTime > endTime) continue;
-          if (filters.userId && entry.actor !== filters.userId) continue;
-          if (filters.action && entry.action !== filters.action) continue;
-          if (filters.resource && entry.resource !== filters.resource) continue;
-          if (filters.result && entry.result !== filters.result) continue;
-          if (filters.correlationId && entry.resourceId !== filters.correlationId) continue;
-
-          if (totalMatching >= filters.offset && logs.length < filters.limit) {
-            logs.push(entry);
-          }
-          
-          totalMatching++;
-        } catch {
-          // Skip malformed lines
-          continue;
-        }
-      }
-    } finally {
-      rl.close();
-      fileStream.destroy();
-    }
-
-    return {
-      logs,
-      total: totalMatching
+  async getSummary() {
+    const summary = {
+      totalEvents: 0,
+      eventsByType: {} as Record<string, number>,
+      eventsByResult: { success: 0, failure: 0 },
+      recentActivity: { lastHour: 0, lastDay: 0, lastWeek: 0 },
     };
+    const counts = new Map<string, number>();
+    const now = Date.now();
+    for await (const entry of this.readLogs()) {
+      summary.totalEvents++;
+      if (typeof entry.action === 'string') {
+        counts.set(entry.action, (counts.get(entry.action) ?? 0) + 1);
+      }
+      if (entry.result === 'success') summary.eventsByResult.success++;
+      if (entry.result === 'failure') summary.eventsByResult.failure++;
+      const age = now - Date.parse(entry.timestamp);
+      if (age >= 0 && age <= 3600000) summary.recentActivity.lastHour++;
+      if (age >= 0 && age <= 86400000) summary.recentActivity.lastDay++;
+      if (age >= 0 && age <= 604800000) summary.recentActivity.lastWeek++;
+    }
+    summary.eventsByType = Object.fromEntries(counts);
+    return summary;
   }
 
   /**

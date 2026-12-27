@@ -14,6 +14,10 @@ Central-bank digital-money systems need more than a token contract. They require
 
 CentralBank models those concerns as independent protocol components instead of embedding one currency or jurisdiction directly into the core token.
 
+## Project website
+
+The responsive project introduction and architecture explorer live in [`website/`](website/README.md). Build the dependency-free static site with `node website/build.mjs`; publish `website/dist` with a static host. The site has no connection to a settlement system.
+
 ## Architecture
 
 ```text
