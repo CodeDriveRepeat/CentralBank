@@ -16,15 +16,15 @@ router.use(requireRole('ECB_ADMIN'));
  * Query audit logs schema
  */
 const queryAuditLogsSchema = z.object({
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: z.iso.datetime({ offset: true }).optional(),
+  endDate: z.iso.datetime({ offset: true }).optional(),
   userId: z.string().optional(),
   action: z.string().optional(),
   resource: z.string().optional(),
   result: z.enum(['success', 'failure']).optional(),
   correlationId: z.string().optional(),
-  limit: z.coerce.number().min(1).max(1000).default(100),
-  offset: z.coerce.number().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
 }).strict(); // OWASP: Injection Risks - Reject unknown fields
 
 /**
@@ -107,33 +107,11 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const { correlationId } = req.params;
 
-    // In a real implementation, this would query for all events with the correlation ID
-    const transactionTrail = [
-      {
-        id: 'event-1',
-        timestamp: new Date(Date.now() - 5000).toISOString(),
-        action: 'API_REQUEST_RECEIVED',
-        details: { method: 'POST', url: '/api/transfers/mint' },
-      },
-      {
-        id: 'event-2',
-        timestamp: new Date(Date.now() - 4000).toISOString(),
-        action: 'BLOCKCHAIN_TRANSACTION_INITIATED',
-        details: { method: 'mint', contract: 'CentralBank' },
-      },
-      {
-        id: 'event-3',
-        timestamp: new Date(Date.now() - 3000).toISOString(),
-        action: 'BLOCKCHAIN_TRANSACTION_COMPLETED',
-        details: { txHash: '0xabc...', blockNumber: 12345 },
-      },
-      {
-        id: 'event-4',
-        timestamp: new Date(Date.now() - 2000).toISOString(),
-        action: 'API_REQUEST_COMPLETED',
-        details: { statusCode: 200 },
-      },
-    ];
+    const { logs: transactionTrail, total } = await auditService.queryLogs({
+      correlationId,
+      limit: 1000,
+      offset: 0,
+    });
 
     logAuditEvent({
       action: 'TRANSACTION_AUDIT_TRAIL_QUERIED',
@@ -148,6 +126,7 @@ router.get(
       data: {
         correlationId,
         events: transactionTrail,
+        pagination: { limit: 1000, offset: 0, total },
       },
     });
   })
@@ -167,25 +146,7 @@ router.get(
   requirePermission('audit_read'),
   strictRateLimiter,
   asyncHandler(async (req: Request, res: Response) => {
-    // In a real implementation, this would aggregate audit data
-    const summary = {
-      totalEvents: 1250,
-      eventsByType: {
-        API_REQUEST_RECEIVED: 500,
-        BLOCKCHAIN_TRANSACTION_COMPLETED: 200,
-        TOKENS_MINTED: 50,
-        WALLET_REGISTERED: 25,
-      },
-      eventsByResult: {
-        success: 1200,
-        failure: 50,
-      },
-      recentActivity: {
-        lastHour: 45,
-        lastDay: 234,
-        lastWeek: 1250,
-      },
-    };
+    const summary = await auditService.getSummary();
 
     logAuditEvent({
       action: 'AUDIT_SUMMARY_QUERIED',

@@ -111,6 +111,65 @@ contract CentralBankIntegrationTest is Test {
         assertEq(token.balanceOf(address(payments)), 0);
     }
 
+    function test_UnauthorizedRegistrationPreservesRegistryBalancesAndSupply() public {
+        vm.prank(issuer);
+        token.mint(alice, 1000, keccak256("registration-funding"));
+        address outsider = makeAddr("unregistered-caller");
+        vm.prank(outsider);
+        vm.expectRevert(WalletRegistry.Unauthorized.selector);
+        registry.registerWallet(outsider, IWalletRegistry.WalletType.INDIVIDUAL, bank, keccak256("unauthorized-kyc"));
+        assertFalse(registry.isRegistered(outsider));
+        assertEq(token.balanceOf(outsider), 0);
+        assertEq(token.balanceOf(alice), 1000);
+        assertEq(token.totalSupply(), 1000);
+    }
+
+    function test_WaterfallRejectsMissingInvalidInactiveAndUnregisteredBankWithoutMutation() public {
+        vm.prank(admin);
+        token.setWaterfallEnabled(true);
+        vm.prank(issuer);
+        token.mint(alice, 400_000, keccak256("invalid-link-fund"));
+        address[3] memory invalidBanks = [address(0), bob, makeAddr("unregistered-bank")];
+        for (uint256 i; i < invalidBanks.length; i++) {
+            vm.prank(registrar);
+            registry.updateLinkedBankAccount(alice, invalidBanks[i]);
+            vm.prank(waterfall);
+            vm.expectRevert(DigitalToken.NoLinkedBankAccount.selector);
+            token.executeWaterfall(alice);
+            assertEq(token.balanceOf(alice), 400_000);
+            assertEq(token.balanceOf(invalidBanks[i]), 0);
+            assertEq(token.balanceOf(bank), 0);
+            assertEq(token.totalSupply(), 400_000);
+        }
+        vm.startPrank(registrar);
+        registry.updateLinkedBankAccount(alice, bank);
+        registry.deactivateWallet(bank, "inactive settlement");
+        vm.stopPrank();
+        vm.prank(waterfall);
+        vm.expectRevert(DigitalToken.NoLinkedBankAccount.selector);
+        token.executeWaterfall(alice);
+        assertEq(token.balanceOf(alice), 400_000);
+        assertEq(token.balanceOf(bank), 0);
+        assertEq(token.totalSupply(), 400_000);
+    }
+
+    function test_AutomaticWaterfallInvalidBankRevertsEntireTransfer() public {
+        vm.prank(admin);
+        token.setWaterfallEnabled(true);
+        vm.prank(issuer);
+        token.mint(alice, 400_000, keccak256("automatic-funding"));
+        vm.startPrank(registrar);
+        registry.setCustomLimit(bob, 100);
+        registry.updateLinkedBankAccount(bob, makeAddr("invalid-auto-bank"));
+        vm.stopPrank();
+        vm.prank(alice);
+        vm.expectRevert(DigitalToken.NoLinkedBankAccount.selector);
+        token.transfer(bob, 200);
+        assertEq(token.balanceOf(alice), 400_000);
+        assertEq(token.balanceOf(bob), 0);
+        assertEq(token.totalSupply(), 400_000);
+    }
+
     function test_EmergencyPauseStopsTransfersAndMinting() public {
         vm.prank(issuer);
         token.mint(alice, 10_000, keccak256("emergency-funding"));

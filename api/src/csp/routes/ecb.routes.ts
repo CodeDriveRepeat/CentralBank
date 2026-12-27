@@ -66,7 +66,7 @@ router.post('/ecb/escrow/release',
 );
 
 // 5. Security and Keys
-router.get('/ecb/keys', authorize(['SYSTEM_ADMIN', 'AUDITOR']), EcbController.getAuditEvents); // Placeholder for list
+router.get('/ecb/keys', authorize(['SYSTEM_ADMIN', 'AUDITOR']), EcbController.listKeys);
 router.post('/ecb/keys/rotate', 
   authorize(['SYSTEM_ADMIN']), 
   validate(KeyActionSchema), 

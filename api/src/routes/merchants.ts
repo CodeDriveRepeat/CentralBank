@@ -6,7 +6,7 @@ import { blockchainService } from '../services/blockchain.js';
 import { broadcastSignedTransfer } from '../services/signedTransaction.js';
 import { authenticate, requirePermission, requireRole } from '../middleware/auth.js';
 import { validate, asyncHandler, NotFoundError } from '../middleware/errors.js';
-import { strictRateLimiter } from '../middleware/common.js';
+import { idempotency, strictRateLimiter } from '../middleware/common.js';
 import { logAuditEvent } from '../utils/logger.js';
 import { generateCorrelationId } from '../utils/crypto.js';
 
@@ -148,7 +148,7 @@ router.post('/calculate-fee', strictRateLimiter, validate(feeCalculationSchema),
   });
 }));
 
-router.post('/:merchantId/payments', requirePermission('merchant_payment'), strictRateLimiter, validate(merchantPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/:merchantId/payments', requirePermission('merchant_payment'), strictRateLimiter, validate(merchantPaymentSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const { merchantId } = req.params;
   const { amount, customerWallet, description, idempotencyKey, signedTransaction } = req.body as z.infer<typeof merchantPaymentSchema>;
   const userId = req.auth!.institutionId;

@@ -1,49 +1,18 @@
-# CentralBank Reference MVP Plan
+# CentralBank reference MVP plan
 
-Status: **CI wired; first green checklist run pending**  
-Scope: lab / institutional **reference MVP** on the v1 API path. Not production sovereign readiness.
+Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). The authoritative scope is [CB-MVP-01–14](mvp-requirements.md), with pass/fail cases and evidence in [mvp-acceptance.md](mvp-acceptance.md). Existing source or CI wiring is implementation progress, not completed acceptance.
 
-## MVP definition
-
-**MVP means:** a new engineer can run the institutional demo path end-to-end:
-
-1. Local chain (Anvil or lab Besu)
-2. `make deploy-local` (v1 contracts)
-3. API against deployed v1 addresses
-4. Core flows: wallet register, mint/burn, payer-signed transfer, waterfall, conditional payment, freeze/pause
-5. Profile/parameters coherence for `eurosystem-reference`
-6. Reconciliation lab/test path with automated tests
-7. SDK client aligned to CentralBank / CBDT naming
-
-**MVP does not mean:** production V2 ConditionalPayments/WalletRegistry, KMS/HSM, durable distributed idempotency/audit, hardened production manifests, or independent security assessment.
-
-Protocol v2 remains a **parallel deployable track** (`make deploy-local-v2`). Lab API cutover is available via `PROTOCOL_STACK=v2` and `scripts/lab-mvp-smoke-v2`.
-
-## Workstreams
-
-| Phase | Work | Status |
+| Workstream | Requirements | Required closure |
 | --- | --- | --- |
-| 0 | Scope lock in README / AGENTS / this doc | Done |
-| 1a | Lab smoke script (Anvil → deploy → env) | Done |
-| 1b | API Helm chart required env wiring | Done |
-| 1c | Profile → parameters validation bridge | Done |
-| 1d | Reconciliation automated tests | Done |
-| 1e | SDK package metadata cleanup | Done |
-| 2 | Demo checklist + CI smoke | Done (`.github/workflows/lab-mvp-ci.yml` + recon unit tests) |
-| 3a | V2 sanctions/emergency policy modules | Done |
-| 3b | V2 API cutover | Done (`PROTOCOL_STACK=v2`; ConditionalPayments/WalletRegistry still v1-only) |
-| 4 | Production gates | Post-MVP |
+| Reproducible components | 01, 11 | Supported dependencies, clean builds and typed SDK requests aligned to mounted API |
+| Isolated institutional lab | 02–08 | Real v1 deploy and all wallet, issuance/redemption, signed-transfer, waterfall, conditional-payment and freeze/pause state assertions |
+| Gateway correctness | 09, 13 | Active authorizers, caller/request-bound replay protection, real authorized audit evidence and negative-path regressions |
+| Truthful operator experience | 10 | Real supported actions and unknown/error handling; clearly unavailable unsupported controls, no invented success or operational state |
+| Profile and reconciliation | 12 | Coherence rejection and deterministic valid/invalid batch tests |
+| Acceptance and claims | 14 | Exact candidate evidence, mandatory suites executed, explicit remaining production gates |
 
-## Exit criteria (Phase 1–2)
+Owners are defined in the requirements matrix. Experts implement their assigned components, preserve the existing core flows and close review findings with regression evidence. The technical writer maintains traceability; the release reviewer checks completeness. Follow [the demo procedure](mvp-demo-checklist.md) and record proof rather than marking whole phases Done from source inspection.
 
-- [x] `scripts/lab-mvp-smoke` produces a usable API env file from a v1 deploy
-- [x] Helm values document and inject RPC, contracts, JWT, parameters path
-- [x] API fails closed when profile policy flags disagree with parameters
-- [x] `tools/reconciliation-ref` tests pass (`npm test` in that package)
-- [x] SDK package metadata uses CentralBank / CBDT (not legacy Digital Euro product naming)
-- [x] Documented demo checklist covers the core flows ([mvp-demo-checklist.md](mvp-demo-checklist.md))
-- [x] CI job runs lab smoke + demo checklist (`lab-mvp-ci.yml`) and reconciliation-ref `npm test` (`parameters-and-recon-ci.yml`)
+Protocol v2 remains a parallel deployable track. Its API cutover does not complete the v1 institutional acceptance or remove production gates. KMS/HSM, durable distributed state/append-only audit, hardened production deployment, independent assessment, V2 registry/conditional payments and non-balance migration remain post-MVP work.
 
-## Non-affiliation
-
-CentralBank and CBDT are not issued, endorsed, sponsored, approved, or operated by the ECB, the Eurosystem, or any national central bank.
+CentralBank/CBDT are independent research infrastructure, not sovereign money or an ECB/Eurosystem-endorsed system.

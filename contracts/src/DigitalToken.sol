@@ -248,6 +248,11 @@ contract DigitalToken is IDigitalToken {
     function executeWaterfall(address wallet) external whenNotPaused {
         if (!waterfallEnabled) revert WaterfallDisabled();
         if (!permissioning.isWaterfallOperator(msg.sender)) revert Unauthorized();
+        if (address(walletRegistry) == address(0)) revert WalletNotRegistered();
+        IWalletRegistry.WalletInfo memory info = walletRegistry.getWalletInfo(wallet);
+        if (info.registrationTime == 0) revert WalletNotRegistered();
+        if (!info.isActive) revert WalletNotActive();
+        _requireSettlementBank(info.linkedBankAccount);
         _executeWaterfall(wallet);
     }
 
@@ -263,7 +268,7 @@ contract DigitalToken is IDigitalToken {
         IWalletRegistry.WalletInfo memory info = walletRegistry.getWalletInfo(wallet);
         if (info.registrationTime == 0) revert WalletNotRegistered();
         if (!info.isActive) revert WalletNotActive();
-        if (info.linkedBankAccount == address(0)) revert NoLinkedBankAccount();
+        _requireSettlementBank(info.linkedBankAccount);
         if (_balances[info.linkedBankAccount] < amount) revert InsufficientBalance();
 
         _balances[info.linkedBankAccount] -= amount;
@@ -303,14 +308,26 @@ contract DigitalToken is IDigitalToken {
     function _executeWaterfall(address wallet) internal {
         if (address(walletRegistry) == address(0)) return;
         IWalletRegistry.WalletInfo memory info = walletRegistry.getWalletInfo(wallet);
-        if (info.registrationTime == 0 || !info.isActive || info.linkedBankAccount == address(0)) return;
+        if (info.registrationTime == 0 || !info.isActive) return;
 
         uint256 excess = walletRegistry.getExcessAmount(wallet, _balances[wallet], 0);
         if (excess == 0) return;
+        _requireSettlementBank(info.linkedBankAccount);
         _balances[wallet] -= excess;
         _balances[info.linkedBankAccount] += excess;
         emit WaterfallExecuted(wallet, info.linkedBankAccount, excess);
         emit Transfer(wallet, info.linkedBankAccount, excess);
+    }
+
+    function _requireSettlementBank(address bankAccount) internal view {
+        if (bankAccount == address(0)) revert NoLinkedBankAccount();
+        IWalletRegistry.WalletInfo memory bankInfo = walletRegistry.getWalletInfo(bankAccount);
+        if (
+            bankInfo.registrationTime == 0 || !bankInfo.isActive
+                || bankInfo.walletType != IWalletRegistry.WalletType.BANK
+        ) {
+            revert NoLinkedBankAccount();
+        }
     }
 
     function _approve(address owner, address spender, uint256 amount) internal {

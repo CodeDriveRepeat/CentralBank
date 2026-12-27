@@ -31,6 +31,7 @@ const transfer = await client.transfer({
   from: '0x1234...',
   to: '0x5678...',
   amount: CentralBankClient.eurosToCents(100), // €100.00
+  signedTransaction: payerSignedTransaction,
 });
 
 console.log(`Transfer completed: ${transfer.txHash}`);
@@ -86,8 +87,9 @@ console.log(wallet.balanceFormatted); // "€1,234.56"
 await client.transfer({
   from: '0x...',
   to: '0x...',
-  amount: 10000, // €100.00 in cents
-  idempotencyKey: 'optional-uuid', // auto-generated if not provided
+  amount: 10000,
+  signedTransaction: payerSignedTransaction,
+  idempotencyKey: CentralBankClient.generateIdempotencyKey(), // retain this value for retries
 });
 ```
 
@@ -95,7 +97,8 @@ await client.transfer({
 ```typescript
 await client.mint({
   to: '0x...',
-  amount: 100000, // €1,000.00
+  amount: 100000,
+  justification: 'Reference lab issuance',
 });
 ```
 
@@ -110,6 +113,8 @@ await client.executeWaterfall('0x...');
 #### Create Escrow Payment
 ```typescript
 const payment = await client.createConditionalPayment({
+  payer: payerAddress,
+  signedTransaction: payerSignedCreationTransaction,
   payee: '0x...',
   amount: 50000, // €500.00
   conditionType: ConditionType.DELIVERY,
@@ -149,6 +154,7 @@ try {
     from: '0x...',
     to: '0x...',
     amount: 10000,
+    signedTransaction: payerSignedTransaction,
   });
 } catch (error) {
   if (error.message.includes('BLOCKCHAIN_ERROR')) {
@@ -177,3 +183,24 @@ Per ECB Digital Euro requirements:
 ## License
 
 MIT
+
+## Gateway request compatibility
+
+Use an API base URL including `/api/v1`. Economic payer operations require a serialized payer-signed transaction; the SDK relays this value and never substitutes the API operator as payer. `transfer` requires `signedTransaction`; `mint` requires `justification`; conditional creation requires `payer` and `signedTransaction`.
+
+Delivery confirmation takes `(paymentId, proof, payer, signedTransaction)`. Cancellation takes `(paymentId, reason, payer, signedTransaction)`; dispute takes `(paymentId, reason, actor, signedTransaction)`; resolution takes `(paymentId, releaseToPayee, arbiter, signedTransaction)`. These required arguments correct earlier signatures that could not satisfy the gateway. Existing callers must supply them. Release remains `(paymentId, proof)`.
+
+Preserve explicit idempotency keys across retries. Wallet registration also accepts an explicit `idempotencyKey`; omitting a key creates a new request identity. Local HTTP fixture tests invoke real SDK methods against gateway validation schemas, but do not establish chain execution or institutional mTLS. Run `npm ci`, `npm test -- --run` and `npm run build` for the SDK checks.
+
+### Disposable lab integration test
+
+After a v1 lab deploy and gateway startup, load the generated `api/.env.lab` into a disposable shell, then run from `sdk/`:
+
+```bash
+CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts
+```
+
+This creates random registered wallets, funds the payer using unlocked Anvil account 1, invokes actual SDK issuance/read/signed-transfer/burn/conditional-payment methods, and checks balances and supply deltas. Run serially with other lab scripts that assert global supply. Without the opt-in this test is skipped, which is not runtime acceptance evidence. Fresh full-checklist reruns require a fresh deployment and restarted API configuration.
+
+
+The request-contract tests import the actual gateway schemas, so install `api/` dependencies before running the full SDK test suite from a fresh checkout (`npm ci --prefix api`). Building or consuming the SDK package itself does not require the API package. CI installs this test prerequisite explicitly.

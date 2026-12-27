@@ -1,10 +1,13 @@
 name: lab-mvp-ci
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'contracts/**'
       - 'api/**'
+      - 'sdk/**'
+      - 'scripts/mvp-security-acceptance.mjs'
       - 'scripts/lab-mvp-smoke*'
       - 'scripts/lab-mvp-demo-checklist*'
       - 'tools/reconciliation-ref/**'
@@ -19,6 +22,8 @@ on:
     paths:
       - 'contracts/**'
       - 'api/**'
+      - 'sdk/**'
+      - 'scripts/mvp-security-acceptance.mjs'
       - 'scripts/lab-mvp-smoke*'
       - 'scripts/lab-mvp-demo-checklist*'
       - 'tools/reconciliation-ref/**'
@@ -31,6 +36,10 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: lab-mvp-${{ github.workflow }}-${{ github.ref }}
@@ -52,12 +61,25 @@ jobs:
         with:
           version: v1.7.1
 
-      - name: Use Node 20
+      - name: Use Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.24.0'
           cache: npm
           cache-dependency-path: api/package-lock.json
+
+      - name: Start owned loopback Anvil
+        run: |
+          nohup anvil --host 127.0.0.1 --port 8545 --chain-id 31337 > /tmp/centralbank-anvil.log 2>&1 &
+          echo $! > /tmp/centralbank-anvil.pid
+          for i in $(seq 1 30); do
+            if curl -sf -X POST http://127.0.0.1:8545 -H 'content-type: application/json' --data '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/centralbank-anvil.log
+          exit 1
 
       - name: Run lab MVP smoke (Anvil → deploy → api/.env.lab)
         env:
@@ -81,7 +103,7 @@ jobs:
 
       - name: Install API dependencies
         working-directory: api
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Prepare API lab env for demo checklist
         run: |
@@ -117,7 +139,37 @@ jobs:
       - name: Walk demo checklist
         run: |
           chmod +x scripts/lab-mvp-demo-checklist.sh
-          ./scripts/lab-mvp-demo-checklist.sh
+          ./scripts/lab-mvp-demo-checklist.sh | tee /tmp/centralbank-checklist.log
+
+      - name: Respect mutation rate window before SDK
+        run: sleep 61
+
+      - name: SDK deployed-gateway acceptance
+        working-directory: sdk
+        run: |
+          npm ci
+          npm run build
+          set -a
+          source ../api/.env.lab
+          set +a
+          CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts | tee /tmp/centralbank-sdk-live.log
+
+      - name: Respect mutation rate window before security acceptance
+        run: sleep 61
+
+      - name: Live gateway security and audit acceptance
+        run: node scripts/mvp-security-acceptance.mjs | tee /tmp/centralbank-security-acceptance.log
+
+      - name: Retain sanitized lab acceptance logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference-mvp-${{ github.sha }}
+          path: |
+            /tmp/centralbank-checklist.log
+            /tmp/centralbank-sdk-live.log
+            /tmp/centralbank-security-acceptance.log
+          if-no-files-found: ignore
 
       - name: Stop API and Anvil
         if: always()
@@ -125,7 +177,9 @@ jobs:
           if [[ -f /tmp/centralbank-api.pid ]]; then
             kill "$(cat /tmp/centralbank-api.pid)" 2>/dev/null || true
           fi
-          pkill -f '[a]nvil' 2>/dev/null || true
+          if [[ -f /tmp/centralbank-anvil.pid ]]; then
+            kill "$(cat /tmp/centralbank-anvil.pid)" 2>/dev/null || true
+          fi
 
   reconciliation-unit:
     name: Reconciliation-ref unit tests
@@ -135,17 +189,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Use Node 20
+      - name: Use Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.24.0'
           cache: npm
           cache-dependency-path: tools/reconciliation-ref/package-lock.json
 
       - name: Install and test reconciliation-ref
         working-directory: tools/reconciliation-ref
-        env:
-          CENTRALBANK_ENV: test
         run: |
           npm ci
-          npm test
+          env -u CENTRALBANK_ENV npm test

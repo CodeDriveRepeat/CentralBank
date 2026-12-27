@@ -42,6 +42,27 @@ contract HoldingWaterfallV2Test is Test {
         ledger.controllerMint(source, 100_000, keccak256("initial-source-funding"));
     }
 
+    function test_UnsetLimitIsUnlimitedAcrossTransferAndWaterfall() public {
+        address unlimited = makeAddr("unlimited");
+        vm.prank(governance);
+        waterfall.linkSettlementAccount(unlimited, settlement);
+        assertEq(policy.availableCapacity(unlimited), type(uint256).max);
+        vm.prank(source);
+        ledger.transfer(unlimited, 100);
+        vm.prank(operator);
+        (uint256 credited, uint256 swept) =
+            waterfall.executeWaterfall(source, unlimited, 500, keccak256("unlimited-in"));
+        assertEq(credited, 500);
+        assertEq(swept, 0);
+        vm.prank(source);
+        ledger.transfer(settlement, 200);
+        vm.prank(operator);
+        assertEq(waterfall.executeReverseWaterfall(unlimited, 200, keccak256("unlimited-out")), 200);
+        assertEq(ledger.balanceOf(unlimited), 800);
+        vm.prank(operator);
+        assertEq(waterfall.executeOverflowSweep(unlimited, keccak256("unlimited-sweep")), 0);
+    }
+
     function test_DirectTransferOverLimitIsRejected() public {
         vm.prank(source);
         vm.expectRevert(
@@ -65,16 +86,16 @@ contract HoldingWaterfallV2Test is Test {
 
     function test_WaterfallUsesRemainingCapacity() public {
         vm.prank(source);
-        ledger.transfer(wallet, 4_000);
+        ledger.transfer(wallet, 4000);
 
         vm.prank(operator);
         (uint256 walletAmount, uint256 sweptAmount) =
             waterfall.executeWaterfall(source, wallet, 10_000, keccak256("waterfall-remaining"));
 
-        assertEq(walletAmount, 6_000);
-        assertEq(sweptAmount, 4_000);
+        assertEq(walletAmount, 6000);
+        assertEq(sweptAmount, 4000);
         assertEq(ledger.balanceOf(wallet), 10_000);
-        assertEq(ledger.balanceOf(settlement), 4_000);
+        assertEq(ledger.balanceOf(settlement), 4000);
     }
 
     function test_ReverseWaterfallCapsAtAvailableCapacity() public {
@@ -82,15 +103,14 @@ contract HoldingWaterfallV2Test is Test {
         waterfall.executeWaterfall(source, wallet, 20_000, keccak256("seed-settlement"));
 
         vm.prank(wallet);
-        ledger.transfer(source, 3_000);
+        ledger.transfer(source, 3000);
 
         vm.prank(operator);
-        uint256 transferred =
-            waterfall.executeReverseWaterfall(wallet, 8_000, keccak256("reverse-waterfall"));
+        uint256 transferred = waterfall.executeReverseWaterfall(wallet, 8000, keccak256("reverse-waterfall"));
 
-        assertEq(transferred, 3_000);
+        assertEq(transferred, 3000);
         assertEq(ledger.balanceOf(wallet), 10_000);
-        assertEq(ledger.balanceOf(settlement), 7_000);
+        assertEq(ledger.balanceOf(settlement), 7000);
     }
 
     function test_OverflowSweepMovesExcessToSettlement() public {
@@ -101,36 +121,36 @@ contract HoldingWaterfallV2Test is Test {
         vm.prank(operator);
         uint256 swept = waterfall.executeOverflowSweep(wallet, keccak256("overflow-sweep-1"));
 
-        assertEq(swept, 5_000);
+        assertEq(swept, 5000);
         assertEq(ledger.balanceOf(wallet), 10_000);
-        assertEq(ledger.balanceOf(settlement), 5_000);
+        assertEq(ledger.balanceOf(settlement), 5000);
     }
 
     function test_OverflowSweepNoOpWhenUnderLimit() public {
         vm.prank(minter);
-        ledger.controllerMint(wallet, 4_000, keccak256("under-limit-mint"));
+        ledger.controllerMint(wallet, 4000, keccak256("under-limit-mint"));
 
         vm.prank(operator);
         uint256 swept = waterfall.executeOverflowSweep(wallet, keccak256("overflow-noop"));
         assertEq(swept, 0);
-        assertEq(ledger.balanceOf(wallet), 4_000);
+        assertEq(ledger.balanceOf(wallet), 4000);
     }
 
     function test_OnlyOperatorCanExecuteWaterfall() public {
         vm.prank(outsider);
         vm.expectRevert(WaterfallControllerV2.Unauthorized.selector);
-        waterfall.executeWaterfall(source, wallet, 1_000, keccak256("unauthorized"));
+        waterfall.executeWaterfall(source, wallet, 1000, keccak256("unauthorized"));
     }
 
     function test_DuplicateWaterfallOperationIsRejected() public {
         bytes32 key = keccak256("duplicate-waterfall");
 
         vm.prank(operator);
-        waterfall.executeWaterfall(source, wallet, 1_000, key);
+        waterfall.executeWaterfall(source, wallet, 1000, key);
 
         vm.prank(operator);
         vm.expectRevert(WaterfallControllerV2.OperationAlreadyUsed.selector);
-        waterfall.executeWaterfall(source, wallet, 1_000, key);
+        waterfall.executeWaterfall(source, wallet, 1000, key);
     }
 
     function test_PolicyAuthorityCanChangeLimitAndExemption() public {
@@ -157,10 +177,7 @@ contract HoldingWaterfallV2Test is Test {
         waterfall.executeWaterfall(source, wallet, amount, keccak256(abi.encodePacked("fuzz", amount)));
 
         assertEq(ledger.totalSupply(), supplyBefore);
-        assertEq(
-            ledger.balanceOf(source) + ledger.balanceOf(wallet) + ledger.balanceOf(settlement),
-            supplyBefore
-        );
+        assertEq(ledger.balanceOf(source) + ledger.balanceOf(wallet) + ledger.balanceOf(settlement), supplyBefore);
         assertLe(ledger.balanceOf(wallet), 10_000);
     }
 }

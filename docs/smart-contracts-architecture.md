@@ -52,7 +52,7 @@ Current responsibilities include:
 - wallet-registry integration
 - waterfall-related operations used by the current implementation
 
-The pre-MVP refactor uses dedicated `MINTER_ROLE` and `BURNER_ROLE` authority for issuance and redemption rather than treating those operations as an implicit property of a euro-specific or ECB-specific role.
+The reference implementation uses dedicated `MINTER_ROLE` and `BURNER_ROLE` authority for issuance and redemption rather than treating those operations as an implicit property of a euro-specific or ECB-specific role.
 
 ### TokenLedgerV2
 
@@ -196,7 +196,7 @@ The dedicated mint/burn controller design separates issuance from redemption aut
 
 The migration framework supports snapshot-based balance migration using Merkle commitments, duplicate-claim protection, deadlines, governance pause/resume, exact migrated-total reconciliation, and finalization.
 
-Because CentralBank is still pre-MVP, the historical T-EUR to CentralBank rename is **not** being treated as a production migration. The migration framework remains useful as a future protocol capability for real deployed-version transitions.
+The historical T-EUR to CentralBank rename is **not** being treated as a production migration. The migration framework remains useful as a future protocol capability for real deployed-version transitions.
 
 ## Reference profile: Eurosystem
 
@@ -227,7 +227,7 @@ Protocol v2 deploy wiring:
 
 Still open relative to the full README/ADR target:
 
-- API/ABI wiring onto `TokenLedgerV2`, policies, and `EscrowControllerV2`
+- broader V2 gateway/runtime acceptance beyond its existing controller cutover
 - deeper runtime profile loading into deploy (beyond API coherence checks)
 - non-balance migration (freeze, escrow cases, roles, optional allowances) per ADR-001
 - ConditionalPayments on the modular V2 ledger/escrow path

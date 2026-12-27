@@ -57,12 +57,15 @@ contract DeployCentralBankV2 is Script {
     MigrationControllerV2 public migrationController;
     GovernedPermissioning public governedPermissioning;
 
-    function run() external {
+    function run() external virtual {
         DeploymentConfig memory config = loadConfig();
         uint256 deployerPrivateKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address deployer = vm.addr(deployerPrivateKey);
 
         require(config.governance == deployer, "GOVERNANCE_ADDRESS must equal deployer");
+        if (config.enableEmergency) {
+            require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
+        }
         if (config.enableWaterfall) {
             require(config.enableHoldingLimits, "waterfall requires holding limits");
         }
@@ -86,17 +89,13 @@ contract DeployCentralBankV2 is Script {
             mintAuthority: vm.envOr("MINT_AUTHORITY_ADDRESS", vm.envOr("ISSUER_ADDRESS", governance)),
             burnAuthority: vm.envOr("BURN_AUTHORITY_ADDRESS", vm.envOr("ISSUER_ADDRESS", governance)),
             policyAuthority: vm.envOr("POLICY_AUTHORITY_ADDRESS", governance),
-            sanctionsAuthority: vm.envOr(
-                "SANCTIONS_AUTHORITY_ADDRESS", vm.envOr("CENTRAL_BANK_ADDRESS", governance)
-            ),
-            emergencyAuthority: vm.envOr(
-                "EMERGENCY_AUTHORITY_ADDRESS", vm.envOr("CENTRAL_BANK_ADDRESS", governance)
-            ),
+            sanctionsAuthority: vm.envOr("SANCTIONS_AUTHORITY_ADDRESS", vm.envOr("CENTRAL_BANK_ADDRESS", governance)),
+            emergencyAuthority: vm.envOr("EMERGENCY_AUTHORITY_ADDRESS", vm.envOr("CENTRAL_BANK_ADDRESS", governance)),
             escrowAuthority: vm.envOr("ESCROW_AUTHORITY_ADDRESS", vm.envOr("CENTRAL_BANK_ADDRESS", governance)),
             waterfallOperator: vm.envOr("WATERFALL_OPERATOR_ADDRESS", governance),
-            maxSupply: vm.envOr("MAX_SUPPLY", uint256(1_000_000_000_00)),
-            maxMintPerOperation: vm.envOr("MAX_MINT_PER_OPERATION", uint256(10_000_000_00)),
-            maxBurnPerOperation: vm.envOr("MAX_BURN_PER_OPERATION", uint256(10_000_000_00)),
+            maxSupply: vm.envOr("MAX_SUPPLY", uint256(100_000_000_000)),
+            maxMintPerOperation: vm.envOr("MAX_MINT_PER_OPERATION", uint256(1_000_000_000)),
+            maxBurnPerOperation: vm.envOr("MAX_BURN_PER_OPERATION", uint256(1_000_000_000)),
             enableHoldingLimits: vm.envOr("ENABLE_HOLDING_LIMITS", true),
             enableSanctions: vm.envOr("ENABLE_SANCTIONS", true),
             enableEmergency: vm.envOr("ENABLE_EMERGENCY", true),
@@ -132,12 +131,9 @@ contract DeployCentralBankV2 is Script {
         ledger.setControllerCapabilities(
             address(mintBurnController), ledger.CAPABILITY_MINT() | ledger.CAPABILITY_BURN()
         );
-        ledger.setControllerCapabilities(
-            address(escrowController), ledger.CAPABILITY_MOVE() | ledger.CAPABILITY_BURN()
-        );
+        ledger.setControllerCapabilities(address(escrowController), ledger.CAPABILITY_MOVE() | ledger.CAPABILITY_BURN());
 
-        bool anyPolicy =
-            config.enableEmergency || config.enableSanctions || config.enableHoldingLimits;
+        bool anyPolicy = config.enableEmergency || config.enableSanctions || config.enableHoldingLimits;
         if (anyPolicy) {
             compositePolicy = new CompositeTransferPolicyV2(config.governance);
             if (config.enableEmergency) {
@@ -227,105 +223,38 @@ contract DeployCentralBankV2 is Script {
  * @title DeployLabEnvironmentV2
  * @notice Single-authority local/lab deployment for Protocol v2.
  */
-contract DeployLabEnvironmentV2 is Script {
-    function run() external {
-        address deployer = msg.sender;
-        bool enableHoldingLimits = vm.envOr("ENABLE_HOLDING_LIMITS", true);
-        bool enableSanctions = vm.envOr("ENABLE_SANCTIONS", true);
-        bool enableEmergency = vm.envOr("ENABLE_EMERGENCY", true);
-        bool enableWaterfall = vm.envOr("ENABLE_WATERFALL", true);
-        uint256 maxSupply = vm.envOr("MAX_SUPPLY", uint256(1_000_000_000_00));
-        uint256 maxMintPerOperation = vm.envOr("MAX_MINT_PER_OPERATION", uint256(10_000_000_00));
-        uint256 maxBurnPerOperation = vm.envOr("MAX_BURN_PER_OPERATION", uint256(10_000_000_00));
-
-        if (enableWaterfall) {
-            require(enableHoldingLimits, "waterfall requires holding limits");
+contract DeployLabEnvironmentV2 is DeployCentralBankV2 {
+    function run() external override {
+        DeploymentConfig memory config = loadConfig();
+        require(config.governance == msg.sender, "GOVERNANCE_ADDRESS must equal deployer");
+        config.emergencyAuthority = vm.envOr("EMERGENCY_AUTHORITY_ADDRESS", 0x70997970C51812dc3A010C7d01b50e0d17dc79C8);
+        if (config.enableEmergency) {
+            require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
         }
-        // Dual-control unpause needs two distinct keys. Default to Anvil account #1.
-        address labEmergencyPeer = vm.envOr(
-            "EMERGENCY_AUTHORITY_ADDRESS", 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
-        );
-        require(labEmergencyPeer != deployer, "emergency authority must differ from governance");
-
+        if (config.enableWaterfall) require(config.enableHoldingLimits, "waterfall requires holding limits");
         vm.startBroadcast();
-
-        TokenLedgerV2 ledger = new TokenLedgerV2(deployer);
-
-        MintBurnControllerV2 mintBurn = new MintBurnControllerV2(
-            address(ledger),
-            deployer,
-            deployer,
-            deployer,
-            maxSupply,
-            maxMintPerOperation,
-            maxBurnPerOperation
-        );
-        EscrowControllerV2 escrow = new EscrowControllerV2(address(ledger), deployer);
-
-        ledger.setControllerCapabilities(
-            address(mintBurn), ledger.CAPABILITY_MINT() | ledger.CAPABILITY_BURN()
-        );
-        ledger.setControllerCapabilities(
-            address(escrow), ledger.CAPABILITY_MOVE() | ledger.CAPABILITY_BURN()
-        );
-
-        HoldingLimitPolicyV2 holdingPolicy;
-        SanctionsPolicyV2 sanctionsPolicy;
-        EmergencyPolicyV2 emergencyPolicy;
-        CompositeTransferPolicyV2 compositePolicy;
-        WaterfallControllerV2 waterfall;
-
-        bool anyPolicy = enableEmergency || enableSanctions || enableHoldingLimits;
-        if (anyPolicy) {
-            compositePolicy = new CompositeTransferPolicyV2(deployer);
-            if (enableEmergency) {
-                // Use a distinct emergency authority so dual-control unpause is exercisable in lab.
-                emergencyPolicy = new EmergencyPolicyV2(deployer, labEmergencyPeer);
-            }
-            if (enableSanctions) {
-                sanctionsPolicy = new SanctionsPolicyV2(deployer, deployer);
-            }
-            if (enableHoldingLimits) {
-                holdingPolicy = new HoldingLimitPolicyV2(address(ledger), deployer, deployer);
-            }
-
-            uint256 count;
-            if (enableEmergency) count++;
-            if (enableSanctions) count++;
-            if (enableHoldingLimits) count++;
-            address[] memory policies = new address[](count);
-            uint256 i;
-            if (enableEmergency) policies[i++] = address(emergencyPolicy);
-            if (enableSanctions) policies[i++] = address(sanctionsPolicy);
-            if (enableHoldingLimits) policies[i++] = address(holdingPolicy);
-            compositePolicy.replacePolicies(policies);
-            ledger.setTransferPolicy(address(compositePolicy));
-        }
-
-        if (enableWaterfall) {
-            waterfall = new WaterfallControllerV2(address(ledger), address(holdingPolicy), deployer, deployer);
-            ledger.setControllerCapabilities(address(waterfall), ledger.CAPABILITY_MOVE());
-        }
-
+        _deployAndWire(config);
         vm.stopBroadcast();
 
         console.log("export TOKEN_LEDGER_V2_ADDRESS=", address(ledger));
-        console.log("export MINT_BURN_CONTROLLER_V2_ADDRESS=", address(mintBurn));
-        console.log("export ESCROW_CONTROLLER_V2_ADDRESS=", address(escrow));
+        console.log("export MINT_BURN_CONTROLLER_V2_ADDRESS=", address(mintBurnController));
+        console.log("export ESCROW_CONTROLLER_V2_ADDRESS=", address(escrowController));
         if (address(emergencyPolicy) != address(0)) {
             console.log("export EMERGENCY_POLICY_V2_ADDRESS=", address(emergencyPolicy));
-            console.log("export EMERGENCY_AUTHORITY_ADDRESS=", labEmergencyPeer);
+            console.log("export EMERGENCY_AUTHORITY_ADDRESS=", config.emergencyAuthority);
         }
         if (address(sanctionsPolicy) != address(0)) {
             console.log("export SANCTIONS_POLICY_V2_ADDRESS=", address(sanctionsPolicy));
         }
-        if (address(holdingPolicy) != address(0)) {
-            console.log("export HOLDING_LIMIT_POLICY_V2_ADDRESS=", address(holdingPolicy));
+        if (address(holdingLimitPolicy) != address(0)) {
+            console.log("export HOLDING_LIMIT_POLICY_V2_ADDRESS=", address(holdingLimitPolicy));
+        }
+        if (address(compositePolicy) != address(0)) {
             console.log("export COMPOSITE_TRANSFER_POLICY_V2_ADDRESS=", address(compositePolicy));
         }
-        if (address(waterfall) != address(0)) {
-            console.log("export WATERFALL_CONTROLLER_V2_ADDRESS=", address(waterfall));
+        if (address(waterfallController) != address(0)) {
+            console.log("export WATERFALL_CONTROLLER_V2_ADDRESS=", address(waterfallController));
         }
-        console.log("export GOVERNANCE_ADDRESS=", deployer);
+        console.log("export GOVERNANCE_ADDRESS=", config.governance);
     }
 }

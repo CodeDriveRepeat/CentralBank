@@ -45,15 +45,15 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.24.0'
           cache: npm
-          cache-dependency-path: ${{ matrix.package == 'sdk' && 'sdk/package.json' || format('{0}/package-lock.json', matrix.package) }}
+          cache-dependency-path: ${{ format('{0}/package-lock.json', matrix.package) }}
       - name: Install dependencies with the committed lockfile
-        if: matrix.package != 'sdk'
         run: npm ci
-      - name: Install SDK dependencies (SDK has no committed lockfile)
+      - name: Install gateway schema test dependencies
         if: matrix.package == 'sdk'
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        working-directory: api
+        run: npm ci
       - name: Build
         run: npm run build
       - name: Test

@@ -15,9 +15,9 @@ describe('ECB Safety Enforcement', () => {
   it('requires confirmation and justification for destructive actions', () => {
     renderWithProviders(<MonetaryOps />);
 
-    fireEvent.click(screen.getByRole('button', { name: /suspend minting/i }));
+    fireEvent.click(screen.getByRole('button', { name: /pause transfers/i }));
 
-    const dialog = screen.getByRole('dialog', { name: /confirm global suspension/i });
+    const dialog = screen.getByRole('dialog', { name: /confirm pause transfers/i });
     const confirmButton = screen.getByRole('button', { name: /^confirm$/i });
 
     expect(dialog).toBeInTheDocument();
@@ -33,9 +33,9 @@ describe('ECB Safety Enforcement', () => {
   it('does not submit an empty justification and allows the operator to cancel', () => {
     renderWithProviders(<MonetaryOps />);
 
-    fireEvent.click(screen.getByRole('button', { name: /suspend minting/i }));
+    fireEvent.click(screen.getByRole('button', { name: /pause transfers/i }));
 
-    const dialog = screen.getByRole('dialog', { name: /confirm global suspension/i });
+    const dialog = screen.getByRole('dialog', { name: /confirm pause transfers/i });
     const confirmButton = screen.getByRole('button', { name: /^confirm$/i });
 
     fireEvent.click(confirmButton);

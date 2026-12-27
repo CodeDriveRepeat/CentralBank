@@ -38,8 +38,8 @@ router.post(
   '/',
   requirePermission('register_wallet'),
   strictRateLimiter,
-  idempotency,
   validate(registerWalletSchema),
+  idempotency,
   asyncHandler(async (req: Request, res: Response) => {
     // OWASP: Insecure Deserialization - Never trust JSON structure or types
     // Use validated data from req.body
@@ -251,7 +251,6 @@ router.put(
   '/:address/linked-bank',
   requirePermission('register_wallet'),
   strictRateLimiter,
-  idempotency,
   validate(updateLinkedBankSchema),
   asyncHandler(async (req: Request, res: Response) => {
     // OWASP: Insecure Deserialization - Never trust JSON structure or types

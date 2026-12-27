@@ -1,3 +1,4 @@
+import { auditMiddleware } from './middleware/audit.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -7,7 +8,7 @@ import type { Server } from 'node:http';
 import { config, rulebookParameters } from './config/index.js';
 import { logger } from './utils/logger.js';
 import { errorHandler } from './middleware/errors.js';
-import { requestId, requestLogger, standardRateLimiter, idempotency } from './middleware/common.js';
+import { requestId, requestLogger, standardRateLimiter } from './middleware/common.js';
 import { requestSignature } from './middleware/requestSignature.js';
 import { blockchainService } from './services/blockchain.js';
 
@@ -19,6 +20,7 @@ import adminRouter from './routes/admin.js';
 import fraudRouter from './routes/fraud.js';
 import auditRouter from './routes/audit.js';
 import merchantsRouter from './routes/merchants.js';
+import { authenticate } from './middleware/auth.js';
 import governanceRouter from './routes/governance.js';
 
 const app = express();
@@ -209,8 +211,9 @@ if (config.enableApiDocs) {
 }
 
 const apiRouter = express.Router();
+apiRouter.use(auditMiddleware);
 apiRouter.use(requestSignature);
-apiRouter.use(idempotency);
+apiRouter.get('/auth/me', authenticate, (req, res) => { res.json({ success: true, data: req.auth }); });
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/wallets', walletsRouter);
 apiRouter.use('/transfers', transfersRouter);
@@ -266,10 +269,11 @@ async function start(): Promise<void> {
     });
   }
 
-  server = app.listen(config.port, () => {
+  server = app.listen(config.port, config.host, () => {
     logger.info('API_GATEWAY', 'RESOURCE_CREATED', {
       resourceId: `port-${config.port}`,
       details: {
+        host: config.host,
         port: config.port,
         env: config.nodeEnv,
         docsEnabled: config.enableApiDocs,
@@ -338,6 +342,6 @@ function shutdown(signal: NodeJS.Signals): void {
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
 
-void start();
+if (!process.env.VITEST) void start();
 
 export { app, start, shutdown };

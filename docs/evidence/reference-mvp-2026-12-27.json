@@ -1,0 +1,107 @@
+{
+  "decision": "accepted isolated v1 reference MVP",
+  "implementation_commit": "c3a9deee4559deb5fe9c49b72b527a972118c313",
+  "implementation_committed_from_clean_source_tree": true,
+  "utc_date": "2026-12-27",
+  "tools": {
+    "node": "22.24.0",
+    "npm": "10.9.9",
+    "foundry": "1.7.1"
+  },
+  "components": {
+    "contracts": {
+      "passed": 150,
+      "failed": 0,
+      "skipped": 0,
+      "local_log": "/tmp/centralbank-contract-tests-final.log"
+    },
+    "api": {
+      "passed": 97,
+      "failed": 0,
+      "skipped": 16,
+      "local_log": "/tmp/centralbank-api-final.log"
+    },
+    "dashboard": {
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "local_log": "/tmp/centralbank-dashboard-final.log"
+    },
+    "sdk": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 1,
+      "local_log": "/tmp/centralbank-sdk-final.log"
+    },
+    "sdk_live": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "local_log": "/tmp/centralbank-sdk-live-final.log"
+    },
+    "reconciliation": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "local_log": "/tmp/recon-concurrent-after.out"
+    },
+    "deployed_abi": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "local_log": "/tmp/centralbank-chain-integration-final.log"
+    }
+  },
+  "ci_invariants": {
+    "passed": 2,
+    "runs_each": 1000,
+    "local_log": "/tmp/centralbank-invariants-ci-final.log"
+  },
+  "core_checklist": "PASS",
+  "security_acceptance": {
+    "status": "PASS",
+    "chainId": "31337",
+    "token": "0xB82008565FdC7e44609fA118A4a681E92581e680",
+    "registeredWallets": [
+      "0x689BbD8527C6D7BF1924e0f7b8cD6326FAA850d4",
+      "0xeC0b12Bd86B30E75258727DE44dBa8589A3B91a0",
+      "0x2B071CC4e4e2f0Da2f3A0cCf47AB2e1B0456A01e"
+    ],
+    "transferTx": "0xa55bd7f091a31385cf156465de5918a477130ca661f1f3360c1dee8c48e8aff9",
+    "correlation": "mvp-audit-e61f6c1d-1c04-4a68-8bd4-8fcb5fd1e5a4",
+    "timestamp": "2026-12-27T06:21:30.715Z"
+  },
+  "deployment": {
+    "chainId": 31337,
+    "rpc": "http://127.0.0.1:8545",
+    "contracts": {
+      "CONTRACT_PERMISSIONING": "0x38a024C0b412B9d1db8BC398140D00F5Af3093D4",
+      "CONTRACT_WALLET_REGISTRY": "0x5fc748f1FEb28d7b76fa1c6B07D8ba2d5535177c",
+      "CONTRACT_DIGITAL_TOKEN": "0xB82008565FdC7e44609fA118A4a681E92581e680",
+      "CONTRACT_CONDITIONAL_PAYMENTS": "0x2a810409872AfC346F9B5b26571Fd6eC42EA4849"
+    }
+  },
+  "browser": [
+    "gateway-verified login",
+    "live pause and resume receipts",
+    "restored unpaused state",
+    "logout",
+    "390px viewport without document overflow",
+    "readable final overview"
+  ],
+  "excluded_evidence": [
+    "production deployment",
+    "live institutional ingress or hardware PKI",
+    "native Windows execution",
+    "distributed crash durability",
+    "independent external audit"
+  ],
+  "hosted_ci": "not yet verified at local acceptance",
+  "owned_process_cleanup": "preview/API sessions stopped; Anvil PID 3077293 confirmed stopped",
+  "release_hardening": {
+    "sdk_vite": "8.3.8 explicit test dependency; isolated npm ci/build and 7 tests passed",
+    "api_semver": "7.8.6; compatible advisory patch; npm ci/build and 97 API tests passed with 16 accounted skips",
+    "latest_api_log": "/tmp/centralbank-api-security-patch.log",
+    "final_revision_hosted_checks": "https://github.com/CodeDriveRepeat/CentralBank/pull/89/checks"
+  }
+}

@@ -36,11 +36,7 @@ function cleanExpiredNonces(now: number): void {
     if (expiresAt <= now) usedNonces.delete(key);
   }
 
-  while (usedNonces.size > MAX_NONCES) {
-    const oldest = usedNonces.keys().next().value as string | undefined;
-    if (!oldest) break;
-    usedNonces.delete(oldest);
-  }
+
 }
 
 function bodyDigest(req: Request): string {
@@ -53,7 +49,7 @@ export function requestSignature(req: Request, res: Response, next: NextFunction
 
   if (!signingEnabled()) return continueToMtls();
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return continueToMtls();
-  if (req.headers.authorization?.startsWith('Bearer ')) return continueToMtls();
+  if (req.headers.authorization?.startsWith('Bearer ') && !firstHeader(req, config.auth.apiKeyHeader.toLowerCase())) return continueToMtls();
 
   const secret = signingSecret();
   if (!secret || secret.length < 32) {
@@ -112,6 +108,7 @@ export function requestSignature(req: Request, res: Response, next: NextFunction
     return next(new AuthenticationError('Invalid request signature'));
   }
 
-  usedNonces.set(nonceKey, now + maxSkew);
+  if (usedNonces.size >= MAX_NONCES) return next(new AuthenticationError('Request nonce capacity exhausted'));
+  usedNonces.set(nonceKey, timestampMs + maxSkew + 1);
   continueToMtls();
 }

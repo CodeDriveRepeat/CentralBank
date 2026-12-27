@@ -33,8 +33,8 @@ router.post(
   requireRole('ECB_ADMIN', 'NCB_OPERATOR'),
   validateKeyRole(KeyRole.OPERATIONAL),
   strictRateLimiter,
-  idempotency,
   validate(mintSchema),
+  idempotency,
   asyncHandler(async (req: Request, res: Response) => {
     const body = req.body as z.infer<typeof mintSchema>;
     const { to, amount, justification, idempotencyKey } = body;
@@ -61,8 +61,8 @@ router.post(
   requireRole('ECB_ADMIN', 'NCB_OPERATOR'),
   validateKeyRole(KeyRole.OPERATIONAL),
   strictRateLimiter,
-  idempotency,
   validate(burnSchema),
+  idempotency,
   asyncHandler(async (req: Request, res: Response) => {
     const body = req.body as z.infer<typeof burnSchema>;
     const { from, amount, idempotencyKey } = body;
@@ -95,7 +95,7 @@ router.post('/unfreeze', requirePermission('freeze'), requireRole('ECB_ADMIN'), 
   res.json({ success: true, data: { account, ...result } });
 }));
 
-router.post('/escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(escrowFundsSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(escrowFundsSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof escrowFundsSchema>;
   const { account, amount, legalBasis, expiry, beneficiary, documentHash, idempotencyKey } = body;
   const correlationId = generateCorrelationId('escrow');
@@ -117,7 +117,7 @@ router.post('/escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), st
   res.json({ success: true, data: { account, amount, amountFormatted: `€${(amount / 100).toFixed(2)}`, legalBasis, expiry, ...result } });
 }));
 
-router.post('/release-escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(releaseEscrowedFundsSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/release-escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(releaseEscrowedFundsSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof releaseEscrowedFundsSchema>;
   const { account, to, escrowId, idempotencyKey } = body;
   const correlationId = generateCorrelationId('release-escrow');
@@ -130,7 +130,7 @@ router.post('/release-escrow', requirePermission('escrow'), requireRole('ECB_ADM
   res.json({ success: true, data: { account, to, escrowId, ...result } });
 }));
 
-router.post('/burn-escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(burnEscrowedFundsSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/burn-escrow', requirePermission('escrow'), requireRole('ECB_ADMIN'), strictRateLimiter, validate(burnEscrowedFundsSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof burnEscrowedFundsSchema>;
   const { account, escrowId, idempotencyKey } = body;
   const correlationId = generateCorrelationId('burn-escrow');
@@ -162,8 +162,8 @@ router.post(
   '/',
   requirePermission('transfer'),
   strictRateLimiter,
-  idempotency,
   validate(transferSchema),
+  idempotency,
   asyncHandler(async (req: Request, res: Response) => {
     const body = req.body as z.infer<typeof transferSchema>;
     const { from, to, amount, idempotencyKey, signedTransaction } = body;
@@ -190,7 +190,7 @@ router.post(
   })
 );
 
-router.post('/waterfall', requirePermission('waterfall'), strictRateLimiter, validate(executeWaterfallSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/waterfall', requirePermission('waterfall'), strictRateLimiter, validate(executeWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof executeWaterfallSchema>;
   const { wallet, idempotencyKey } = body;
   const correlationId = generateCorrelationId('waterfall');
@@ -200,7 +200,7 @@ router.post('/waterfall', requirePermission('waterfall'), strictRateLimiter, val
   res.json({ success: true, data: { wallet, operation: 'waterfall', ...result } });
 }));
 
-router.post('/reverse-waterfall', requirePermission('waterfall'), strictRateLimiter, idempotency, validate(executeReverseWaterfallSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/reverse-waterfall', requirePermission('waterfall'), strictRateLimiter, validate(executeReverseWaterfallSchema), idempotency, asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof executeReverseWaterfallSchema>;
   const { wallet, amount, idempotencyKey } = body;
   const correlationId = generateCorrelationId('reverse-waterfall');

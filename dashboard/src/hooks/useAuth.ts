@@ -1,39 +1,40 @@
-import { useState, useEffect } from 'react';
-
-export type Role = 'ECB_OPERATOR' | 'AUDITOR' | 'PARTICIPANT' | 'NONE';
-
-interface User {
-  id: string;
-  role: Role;
-  name: string;
+import { createContext, createElement, useContext, useEffect, useState, ReactNode } from 'react';
+import { Identity, readData } from '../api/client';
+interface AuthState {
+  user: Identity | null; loading: boolean; error: string;
+  signIn: (token: string, kind: string) => Promise<void>;
+  logout: () => void; hasRole: (roles: string[]) => boolean;
 }
-
-export const useAuth = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
+const AuthContext = createContext<AuthState | null>(null);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<Identity | null>(null);
+  const [loading, setLoading] = useState(() => !!sessionStorage.getItem('centralbank_admin_token'));
+  const [error, setError] = useState('');
   useEffect(() => {
-    // Simulate fetching user from token
-    const token = localStorage.getItem('centralbank_admin_token');
-    if (token) {
-      // In a real app, decode JWT or call /me endpoint
-      // For now, we mock based on token content for testing
-      if (token === 'mock-ecb-token') {
-        setUser({ id: '1', role: 'ECB_OPERATOR', name: 'ECB Op' });
-      } else if (token === 'mock-auditor-token') {
-        setUser({ id: '2', role: 'AUDITOR', name: 'Auditor' });
-      } else {
-        setUser({ id: '3', role: 'PARTICIPANT', name: 'Participant' });
-      }
-    } else {
-      setUser(null);
-    }
-    setLoading(false);
+    let active = true;
+    if (!sessionStorage.getItem('centralbank_admin_token')) return;
+    readData<Identity>('/auth/me').then(identity => { if (active) setUser(identity); })
+      .catch(reason => { if (active) setError(reason.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
-
-  const hasRole = (roles: Role[]) => {
-    return user && roles.includes(user.role);
-  };
-
-  return { user, loading, hasRole };
-};
+  async function signIn(token: string, kind: string) {
+    setError(''); setLoading(true);
+    sessionStorage.setItem('centralbank_admin_token', token);
+    sessionStorage.setItem('centralbank_credential_kind', kind);
+    try { setUser(await readData<Identity>('/auth/me')); }
+    catch (reason) {
+      sessionStorage.removeItem('centralbank_admin_token'); setUser(null);
+      setError(reason instanceof Error ? reason.message : 'Authentication failed'); throw reason;
+    } finally { setLoading(false); }
+  }
+  function logout() {
+    sessionStorage.removeItem('centralbank_admin_token'); sessionStorage.removeItem('centralbank_credential_kind'); setUser(null); setError('');
+  }
+  return createElement(AuthContext.Provider, { value: { user, loading, error, signIn, logout, hasRole: roles => !!user && roles.some(role => user.roles.includes(role)) } }, children);
+}
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('AuthProvider is required');
+  return context;
+}

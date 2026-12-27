@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API_URL="${API_URL:-http://127.0.0.1:3000}"
-ENV_FILE="${ENV_FILE:-$ROOT/api/.env}"
+ENV_FILE="${ENV_FILE:-$ROOT/api/.env.lab}"
 RESULTS=()
 
 need_cmd() {
@@ -41,6 +41,9 @@ source <(grep -E '^[A-Z0-9_]+=' "$ENV_FILE" | sed 's/\r$//')
 set +a
 
 RPC_URL="${BLOCKCHAIN_RPC_URL:-http://127.0.0.1:8545}"
+case "$RPC_URL" in http://127.0.0.1:8545|http://localhost:8545) ;; *) echo "Checklist requires local Anvil RPC" >&2; exit 1 ;; esac
+case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "Checklist requires local API" >&2; exit 1 ;; esac
+[[ "$(cast chain-id --rpc-url "$RPC_URL")" == 31337 ]] || { echo "Expected Anvil chain 31337" >&2; exit 1; }
 OPERATOR_KEY="${BLOCKCHAIN_OPERATOR_PRIVATE_KEY:?BLOCKCHAIN_OPERATOR_PRIVATE_KEY required}"
 TOKEN="${CONTRACT_DIGITAL_TOKEN:?}"
 REGISTRY="${CONTRACT_WALLET_REGISTRY:?}"
@@ -56,6 +59,12 @@ fail() {
   RESULTS+=("FAIL|$1|$2")
   echo "FAIL  $1 — $2" >&2
   exit 1
+}
+
+assert_balance() {
+  local actual
+  actual="$(cast call "$TOKEN" 'balanceOf(address)(uint256)' "$1" --rpc-url "$RPC_URL" | cut -d' ' -f1)"
+  [[ "$actual" == "$2" ]] || fail "Balance assertion" "$1: expected $2, got $actual"
 }
 
 uuid() {
@@ -94,6 +103,11 @@ PAYEE_KEY="0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
 PAYER="$(cast wallet address --private-key "$PAYER_KEY")"
 PAYEE="$(cast wallet address --private-key "$PAYEE_KEY")"
 BANK="0x00000000000000000000000000000000000000b1"
+# Give lab policy setup its own signer before the API submits any operator transaction.
+REGISTRAR_KEY="0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+REGISTRAR="$(cast wallet address --private-key "$REGISTRAR_KEY")"
+cast send "$PERMISSIONING" 'grantRole(bytes32,address)' "$(cast keccak 'REGISTRAR_ROLE')" "$REGISTRAR" \
+  --rpc-url "$RPC_URL" --private-key "$OPERATOR_KEY" >/tmp/mvp-registrar-role.txt
 KYC_BANK="$(cast keccak "kyc-bank-mvp")"
 KYC_PAYER="$(cast keccak "kyc-payer-mvp")"
 KYC_PAYEE="$(cast keccak "kyc-payee-mvp")"
@@ -132,62 +146,47 @@ echo "$BAL" | grep -q "\"balance\":\"$MINT_AMOUNT\"" && pass "3 Mint" "$BAL" || 
 
 # 4. Payer-signed transfer
 TRANSFER_AMOUNT=2500
-SIGNED_TRANSFER="$(
-  cd "$ROOT/api" && node --input-type=module <<NODE
-import { Wallet, JsonRpcProvider, Interface } from 'ethers';
-import { readFileSync } from 'node:fs';
-
-const env = Object.fromEntries(
-  readFileSync(${JSON.stringify("$ENV_FILE")}, 'utf8')
-    .split(/\\r?\\n/)
-    .filter((l) => /^[A-Z0-9_]+=/.test(l))
-    .map((l) => {
-      const i = l.indexOf('=');
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
-const provider = new JsonRpcProvider(env.BLOCKCHAIN_RPC_URL);
-const payer = new Wallet(${JSON.stringify("$PAYER_KEY")}, provider);
-const token = new Interface([
-  'function transfer(address to, uint256 amount) returns (bool)',
-]);
-const data = token.encodeFunctionData('transfer', [${JSON.stringify("$PAYEE")}, ${TRANSFER_AMOUNT}n]);
-const nonce = await provider.getTransactionCount(payer.address, 'pending');
-const network = await provider.getNetwork();
+sign_transaction() {
+  (cd "$ROOT/api" && node --input-type=module - "$RPC_URL" "$PAYER_KEY" "$1" "$2" <<'NODE'
+import { Wallet, JsonRpcProvider } from 'ethers';
+const [rpc, key, to, data] = process.argv.slice(2);
+const provider = new JsonRpcProvider(rpc);
+const payer = new Wallet(key, provider);
 const fee = await provider.getFeeData();
-const raw = await payer.signTransaction({
-  to: env.CONTRACT_DIGITAL_TOKEN,
-  data,
-  chainId: network.chainId,
-  nonce,
-  gasLimit: 300000n,
-  maxFeePerGas: fee.maxFeePerGas ?? 1_000_000_000n,
-  maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? 1_000_000_000n,
-  value: 0n,
-  type: 2,
-});
-process.stdout.write(raw);
+process.stdout.write(await payer.signTransaction({
+  to, data, chainId: (await provider.getNetwork()).chainId,
+  nonce: await provider.getTransactionCount(payer.address, 'pending'),
+  gasLimit: 700000n, value: 0n, type: 2,
+  maxFeePerGas: fee.maxFeePerGas ?? 1000000000n,
+  maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? 1000000000n,
+}));
 NODE
-)"
+  )
+}
+SIGNED_TRANSFER="$(sign_transaction "$TOKEN" "$(cast calldata 'transfer(address,uint256)' "$PAYEE" "$TRANSFER_AMOUNT")")"
 api POST /api/v1/transfers demo-bank-key "$(cat <<JSON
 {"from":"$PAYER","to":"$PAYEE","amount":$TRANSFER_AMOUNT,"idempotencyKey":"$(uuid)","signedTransaction":"$SIGNED_TRANSFER"}
 JSON
 )" >/tmp/mvp-transfer.json
+assert_balance "$PAYER" 47500
+assert_balance "$PAYEE" 2500
 pass "4 Payer-signed transfer" "amount=$TRANSFER_AMOUNT"
 
 # 5. Waterfall — lower holding limit below balance, then sweep
 cast send "$REGISTRY" "setCustomLimit(address,uint256)" "$PAYER" 1000 \
-  --rpc-url "$RPC_URL" --private-key "$OPERATOR_KEY" >/tmp/mvp-limit.txt
+  --rpc-url "$RPC_URL" --private-key "$REGISTRAR_KEY" >/tmp/mvp-limit.txt
 api POST /api/v1/transfers/waterfall demo-ecb-key "$(cat <<JSON
 {"wallet":"$PAYER"}
 JSON
 )" >/tmp/mvp-waterfall.json
+assert_balance "$PAYER" 1000
+assert_balance "$BANK" 46500
 pass "5 Waterfall" "$(cat /tmp/mvp-waterfall.json)"
 
 # 6. Conditional payment create + confirm delivery
 # Re-raise limit so remaining balance can escrow; mint a bit more if needed.
 cast send "$REGISTRY" "setCustomLimit(address,uint256)" "$PAYER" 300000 \
-  --rpc-url "$RPC_URL" --private-key "$OPERATOR_KEY" >/tmp/mvp-limit2.txt
+  --rpc-url "$RPC_URL" --private-key "$REGISTRAR_KEY" >/tmp/mvp-limit2.txt
 api POST /api/v1/transfers/mint demo-ecb-key "$(cat <<JSON
 {"to":"$PAYER","amount":10000,"justification":"mvp-demo-cp-fund","idempotencyKey":"$(uuid)"}
 JSON
@@ -204,53 +203,7 @@ ARBITER="$(cast wallet address --private-key "$OPERATOR_KEY")"
 cast send "$TOKEN" "approve(address,uint256)" "$PAYMENTS" "$CP_AMOUNT" \
   --rpc-url "$RPC_URL" --private-key "$PAYER_KEY" >/tmp/mvp-approve.txt
 
-SIGNED_CP="$(
-  cd "$ROOT/api" && node --input-type=module <<NODE
-import { Wallet, JsonRpcProvider, Interface, keccak256, toUtf8Bytes } from 'ethers';
-import { readFileSync } from 'node:fs';
-
-const env = Object.fromEntries(
-  readFileSync(${JSON.stringify("$ENV_FILE")}, 'utf8')
-    .split(/\\r?\\n/)
-    .filter((l) => /^[A-Z0-9_]+=/.test(l))
-    .map((l) => {
-      const i = l.indexOf('=');
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
-const provider = new JsonRpcProvider(env.BLOCKCHAIN_RPC_URL);
-const payer = new Wallet(${JSON.stringify("$PAYER_KEY")}, provider);
-const iface = new Interface([
-  'function createConditionalPayment(address payee,uint256 amount,uint8 conditionType,bytes32 conditionData,uint256 expiresAt,address arbiter,bytes32 idempotencyKey) returns (bytes32)',
-]);
-const idem = ${JSON.stringify("$CP_IDEM")};
-const key = /^0x[a-fA-F0-9]{64}$/.test(idem) ? idem : keccak256(toUtf8Bytes(idem));
-const data = iface.encodeFunctionData('createConditionalPayment', [
-  ${JSON.stringify("$PAYEE")},
-  ${CP_AMOUNT}n,
-  0,
-  ${JSON.stringify("$CONDITION_DATA")},
-  ${EXPIRES_AT},
-  ${JSON.stringify("$ARBITER")},
-  key,
-]);
-const nonce = await provider.getTransactionCount(payer.address, 'pending');
-const network = await provider.getNetwork();
-const fee = await provider.getFeeData();
-const raw = await payer.signTransaction({
-  to: env.CONTRACT_CONDITIONAL_PAYMENTS,
-  data,
-  chainId: network.chainId,
-  nonce,
-  gasLimit: 500000n,
-  maxFeePerGas: fee.maxFeePerGas ?? 1_000_000_000n,
-  maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? 1_000_000_000n,
-  value: 0n,
-  type: 2,
-});
-process.stdout.write(raw);
-NODE
-)"
+SIGNED_CP="$(sign_transaction "$PAYMENTS" "$(cast calldata 'createConditionalPayment(address,uint256,uint8,bytes32,uint256,address,bytes32)' "$PAYEE" "$CP_AMOUNT" 1 "$CONDITION_DATA" "$EXPIRES_AT" "$ARBITER" "$(cast keccak "$CP_IDEM")")")"
 
 CP_CREATE="$(api POST /api/v1/payments demo-bank-key "$(cat <<JSON
 {"payer":"$PAYER","payee":"$PAYEE","amount":$CP_AMOUNT,"conditionType":"DELIVERY","conditionData":"$CONDITION_DATA","expiresAt":$EXPIRES_AT,"arbiter":"$ARBITER","idempotencyKey":"$CP_IDEM","signedTransaction":"$SIGNED_CP"}
@@ -258,64 +211,41 @@ JSON
 )")"
 PAYMENT_ID="$(node -e "const j=JSON.parse(process.argv[1]); if(!j?.data?.paymentId) process.exit(2); process.stdout.write(j.data.paymentId)" "$CP_CREATE")"
 
-SIGNED_CONFIRM="$(
-  cd "$ROOT/api" && node --input-type=module <<NODE
-import { Wallet, JsonRpcProvider, Interface } from 'ethers';
-import { readFileSync } from 'node:fs';
-
-const env = Object.fromEntries(
-  readFileSync(${JSON.stringify("$ENV_FILE")}, 'utf8')
-    .split(/\\r?\\n/)
-    .filter((l) => /^[A-Z0-9_]+=/.test(l))
-    .map((l) => {
-      const i = l.indexOf('=');
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
-const provider = new JsonRpcProvider(env.BLOCKCHAIN_RPC_URL);
-const payer = new Wallet(${JSON.stringify("$PAYER_KEY")}, provider);
-const iface = new Interface([
-  'function confirmDelivery(bytes32 paymentId, bytes32 proof)',
-]);
-const data = iface.encodeFunctionData('confirmDelivery', [
-  ${JSON.stringify("$PAYMENT_ID")},
-  ${JSON.stringify("$PROOF")},
-]);
-const nonce = await provider.getTransactionCount(payer.address, 'pending');
-const network = await provider.getNetwork();
-const fee = await provider.getFeeData();
-const raw = await payer.signTransaction({
-  to: env.CONTRACT_CONDITIONAL_PAYMENTS,
-  data,
-  chainId: network.chainId,
-  nonce,
-  gasLimit: 400000n,
-  maxFeePerGas: fee.maxFeePerGas ?? 1_000_000_000n,
-  maxPriorityFeePerGas: fee.maxPriorityFeePerGas ?? 1_000_000_000n,
-  value: 0n,
-  type: 2,
-});
-process.stdout.write(raw);
-NODE
-)"
+SIGNED_CONFIRM="$(sign_transaction "$PAYMENTS" "$(cast calldata 'confirmDelivery(bytes32,bytes32)' "$PAYMENT_ID" "$PROOF")")"
 
 api POST "/api/v1/payments/$PAYMENT_ID/confirm-delivery" demo-bank-key "$(cat <<JSON
 {"paymentId":"$PAYMENT_ID","proof":"$PROOF","payer":"$PAYER","signedTransaction":"$SIGNED_CONFIRM"}
 JSON
 )" >/tmp/mvp-cp-confirm.json
+assert_balance "$PAYER" 10000
+assert_balance "$PAYEE" 3500
+assert_balance "$PAYMENTS" 0
+PAYMENT_STATE="$(api GET "/api/v1/payments/$PAYMENT_ID" demo-ecb-key)"
+node -e 'const j=JSON.parse(process.argv[1]); if(j.data.statusName!=="RELEASED") process.exit(1)' "$PAYMENT_STATE"
+if cast call "$PAYMENTS" 'confirmDelivery(bytes32,bytes32)' "$PAYMENT_ID" "$PROOF" --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-cp-duplicate.txt 2>&1; then fail "Conditional payment" "duplicate release accepted"; fi
 pass "6 Conditional payment" "paymentId=$PAYMENT_ID"
+
+api POST /api/v1/transfers/burn demo-ecb-key "{\"from\":\"$PAYER\",\"amount\":100,\"idempotencyKey\":\"$(uuid)\"}" >/tmp/mvp-burn.json
+assert_balance "$PAYER" 9900
+[[ "$(cast call "$TOKEN" 'totalSupply()(uint256)' --rpc-url "$RPC_URL" | cut -d' ' -f1)" == 59900 ]] || fail "Burn" "unexpected total supply"
+pass "Burn" "payer=9900, total supply=59900"
 
 # 7. Freeze / pause
 api POST /api/v1/transfers/freeze demo-ecb-key "$(cat <<JSON
 {"account":"$PAYEE","reason":"mvp-demo-freeze"}
 JSON
 )" >/tmp/mvp-freeze.json
+if cast call "$TOKEN" 'transfer(address,uint256)' "$PAYEE" 1 --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-freeze-reject.txt 2>&1; then fail "Freeze" "transfer unexpectedly accepted"; fi
 api POST /api/v1/admin/system/pause demo-ecb-key >/tmp/mvp-pause.json
+if cast call "$TOKEN" 'transfer(address,uint256)' "$BANK" 1 --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-pause-reject.txt 2>&1; then fail "Pause" "transfer unexpectedly accepted"; fi
 api POST /api/v1/admin/system/unpause demo-ecb-key >/tmp/mvp-unpause.json
 api POST /api/v1/transfers/unfreeze demo-ecb-key "$(cat <<JSON
 {"account":"$PAYEE"}
 JSON
 )" >/tmp/mvp-unfreeze.json
+cast call "$TOKEN" 'transfer(address,uint256)' "$PAYEE" 1 --from "$PAYER" --rpc-url "$RPC_URL" >/tmp/mvp-recovered.txt
+assert_balance "$PAYER" 9900
+assert_balance "$PAYEE" 3500
 pass "7 Freeze / pause" "freeze+pause+unpause+unfreeze"
 
 # 8. Profile coherence — good pair loads; bad pair fails closed
@@ -329,9 +259,9 @@ pass "8 Profile coherence" "profile-coherence.test.ts"
 (
   cd "$ROOT/tools/reconciliation-ref"
   npm ci --silent
-  CENTRALBANK_ENV=test npm test
+  env -u CENTRALBANK_ENV npm test
 ) >/tmp/mvp-recon.out 2>&1
-pass "9 Reconciliation lab" "CENTRALBANK_ENV=test npm test"
+pass "9 Reconciliation lab" "npm test (isolated environment)"
 
 echo ""
 echo "=== All checklist items passed ==="

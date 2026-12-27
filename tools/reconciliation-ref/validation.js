@@ -42,7 +42,7 @@ const validateBatch = ajv.compile(reconciliationSchema);
 
 function validateReconciliationBatch(batch, maxBatchSize) {
   // Size check
-  if (batch.transactions && batch.transactions.length > maxBatchSize) {
+  if (batch?.transactions && batch.transactions.length > maxBatchSize) {
     return {
       valid: false,
       error: `Batch size ${batch.transactions.length} exceeds maximum ${maxBatchSize}`
