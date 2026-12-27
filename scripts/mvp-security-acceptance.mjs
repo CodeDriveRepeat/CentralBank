@@ -70,8 +70,8 @@ assert.equal((await api('/admin/system/status', 'demo-ecb-key')).token.isPaused,
 await api('/transfers', 'demo-bank-key', { ...payload, idempotencyKey: randomUUID(), signedTransaction: await signedTransfer(100) }, 500);
 assert.equal(await balance(payer.address), 4900n);
 assert.equal(await supply(), initialSupply);
-await api('/transfers/mint', 'demo-ecb-key', { to: payer.address, amount: 1, justification: 'Paused issuance rejection', idempotencyKey: randomUUID() }, 500);
-await api('/transfers/burn', 'demo-ecb-key', { from: payer.address, amount: 1, idempotencyKey: randomUUID() }, 500);
+await api('/transfers/mint', 'demo-ecb-key', { to: payer.address, amount: 1, justification: 'Paused issuance rejection', idempotencyKey: randomUUID() }, 502);
+await api('/transfers/burn', 'demo-ecb-key', { from: payer.address, amount: 1, idempotencyKey: randomUUID() }, 502);
 assert.equal(await balance(payer.address), 4900n);
 assert.equal(await supply(), initialSupply);
 await api('/admin/system/propose-unpause', 'demo-ecb-key', {});
