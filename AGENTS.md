@@ -11,7 +11,7 @@ CentralBank is the reference platform for the **CentralBank Digital Token Protoc
 - Settlement transitions must be deterministic and replayable. Logs use structured JSON; do not log secrets, personal data or raw sensitive payloads.
 - Sanctions freeze transfers while preserving balances. Confiscation requires legal authority, escrow and the configured governance threshold.
 - Terminal integrations are acquirer-mediated. Do not bypass processors, handle PAN/PIN/cardholder data, store value or execute settlement on terminals, or assume permanent connectivity. Validate offline limits and produce relevant payment/compliance evidence for integration changes.
-- CentralBank is an isolated reference MVP with acceptance tracked in `docs/mvp-evidence-2026-12-27.md`. Never claim ECB/Eurosystem/national-central-bank issuance, endorsement or operation, production readiness, or regulatory compliance from a build or source review.
+- CentralBank is an isolated reference MVP with acceptance tracked in `docs/modular-cutover-evidence-2026-12-27.md`. Never claim ECB/Eurosystem/national-central-bank issuance, endorsement or operation, production readiness, or regulatory compliance from a build or source review.
 
 ## Current integration paths
 
@@ -24,7 +24,7 @@ Verify these against source before changing them; do not duplicate this table in
 | Governance | Separate governance and emergency authorities; explicit propose/confirm unpause with distinct on-chain signers |
 | Migration | Balance Merkle claims; non-balance migration remains incomplete |
 | Profiles | `eurosystem-reference` artifact and API coherence checks; deeper runtime/deploy loading remains open |
-| Operator dashboard | `dashboard/`; verify actual route/API wiring and distinguish simulated displays from authoritative state |
+| Operator dashboard | `dashboard/`; role and permission gates in `src/lib/access.ts`, independent API authorization, illustrated multilingual workflows in `docs/user-guide.md` |
 | Project website | Dependency-free informational source in `website/`; no settlement connection |
 
 The former research token and dual-stack compatibility paths are retired. Extend the modular ledger and scoped controllers. Preserve payer custody, public HTTP API versioning and attribution; do not restore a legacy runtime fallback.

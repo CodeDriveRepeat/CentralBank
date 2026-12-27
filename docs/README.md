@@ -14,6 +14,8 @@ CentralBank separates generic protocol documentation from jurisdiction-specific 
 
 | Document | Purpose |
 | --- | --- |
+| [`dashboard-rbac-acceptance.md`](dashboard-rbac-acceptance.md) | Testable role-workspace and multilingual workflow acceptance |
+| [`user-guide.md`](user-guide.md) | Illustrated role workflows in English, French, German and Bulgarian |
 | [`../README.md`](../README.md) | Project overview and current production-readiness status |
 | [`../AGENTS.md`](../AGENTS.md) | Agent-facing repo map, wiring status, and working rules |
 | [`../.github/copilot-instructions.md`](../.github/copilot-instructions.md) | Copilot policy anchors and implementation constraints |

@@ -48,7 +48,7 @@ All ordinary institution routes authenticate the configured API-key or Bearer cr
 
 `GET /governance/keys` returns actual process-local metadata including lifecycle records. Duplicate IDs are rejected; they do not overwrite history. Registration/rotation/revocation require an active, unexpired authorized actor.
 
-Admin audit reads are `/audit/logs`, `/audit/transactions/:correlationId` and `/audit/summary`, with `audit_read` permission. They query actual `logs/audit.log` records and preserve correlation with the emitted transaction/request events. Filters validate ISO timestamps and integer pagination; transaction responses include the real total and at most 1,000 events. Further pages are available through `/audit/logs?correlationId=...&offset=...`.
+Authorized `ECB_ADMIN`/`AUDITOR` audit reads are `/audit/logs`, `/audit/transactions/:correlationId` and `/audit/summary`, with `audit_read` permission. They query actual `logs/audit.log` records and preserve correlation with the emitted transaction/request events. Filters validate ISO timestamps and integer pagination; transaction responses include the real total and at most 1,000 events. Further pages are available through `/audit/logs?correlationId=...&offset=...`.
 
 A never-created log is empty. Permission errors, malformed records, invalid timestamps, stream errors or scans over 100,000 lines fail explicitly instead of returning partial evidence. Queries cover the current local file, not rotated archives or other replicas.
 
@@ -57,3 +57,11 @@ A never-created log is empty. Permission errors, malformed records, invalid time
 Idempotency is applied after authentication, route authorization and schema validation. Entries bind institution, HTTP method, route and request content, preserve status/body, reject conflicting reuse and reserve pending operations. Completed responses are retained for one hour; pending or unknown outcomes require explicit investigation rather than a new operation. Failed HTTP outcomes are retained so an uncertain transaction is not silently retried. Nonces, registry credentials, rate limits and replay state remain process-local; restart loses that state. Durable atomic distributed state and append-only audit remain production gates.
 
 Unit tests include actual mounted HTTP middleware with fixture identities and mocked chain mutations; they do not prove live chain/PKI behavior. The deployed-contract suite requires `CENTRALBANK_INTEGRATION_RPC_URL` plus the canonical environment and is skipped otherwise. Run it only against a disposable loopback chain 31337. The direct-contract suite sends transactions as controller authorities; run it separately from a cached-signing API process, or restart that process afterwards before further mutations. The old unmounted CSP simulation, monolithic ABI and retired fake/skipped emergency suites are removed; current contract, mounted-route and lab acceptance tests cover their real replacements.
+
+### Institutional workspace authorization
+
+Write routes require both the operation permission and an approved gateway role. Wallet registration, activation/deactivation and settlement-link updates require `ECB_ADMIN` or `PSP_OPERATOR`; payer-signed transfers and conditional-payment writes require `ECB_ADMIN` or `BANK_OPERATOR`. Waterfall/reverse-waterfall writes permit `ECB_ADMIN`, `NCB_OPERATOR` or `BANK_OPERATOR`. Existing mint/burn, governance and emergency role/key checks remain in force. Wildcard permissions do not confer a missing role. `AUDITOR` remains read-only even when combined with another role.
+
+Fraud analysis (`POST /fraud/analyze`) requires authentication and `fraud_analyze`; alert override requires `admin_override`. Scoped clients must be explicitly granted the needed permission. Auditor credentials cannot use either write endpoint.
+
+`AUDITOR` credentials with `read` may read `/admin/system/status`; `audit_read` permits audit queries. Every non-safe HTTP method is denied for an auditor credential, including one combined with other roles or wildcard permissions. The dashboard role guide describes the resulting views and limits.

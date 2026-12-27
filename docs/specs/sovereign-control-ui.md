@@ -1,5 +1,7 @@
 # Sovereign Control Portal: UI/UX Specification
 
+> Historical design specification, not current runtime instructions or acceptance evidence. Some endpoints, roles, HSM/mTLS/UI approval and audit guarantees below are proposed or superseded. Use the [current illustrated role guide](../user-guide.md) and [verified role acceptance](../dashboard-rbac-acceptance.md) for implemented behavior.
+
 ## 1. UI Architecture
 
 The Sovereign Control Portal (SCP) is a high-security administrative interface designed exclusively for ECB and National Central Bank (NCB) operators. It is physically and logically separated from the Public Access Plane (PAP).

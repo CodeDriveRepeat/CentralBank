@@ -1,5 +1,7 @@
 # Audit Proof: UI Non-Bypass & Backend Authority
 
+> Historical design examples, not executed acceptance evidence. The endpoints, error/event names, export signatures and operational guarantees below are not a description of the current mounted gateway. Use the [current role guide](../../user-guide.md) and [verified role acceptance](../../dashboard-rbac-acceptance.md).
+
 ## 1. Introduction
 
 This document provides verifiable evidence that the **CBDT ECB Operator Interface** is a non-authoritative presentation layer. All sovereign authority, security enforcement, and policy validation reside exclusively within the **Closed Settlement Plane (CSP)** backend.

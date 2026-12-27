@@ -1,5 +1,7 @@
 # Security Architecture: ECB Operator Interface
 
+> Historical design specification, not current runtime instructions or acceptance evidence. Some endpoints, roles, HSM/mTLS/UI approval and audit guarantees below are proposed or superseded. Use the [current illustrated role guide](../user-guide.md) and [verified role acceptance](../dashboard-rbac-acceptance.md) for implemented behavior.
+
 ## 1. Executive Summary
 
 The Central Bank Digital Token (CBDT) ECB Operator Interface is designed as a **stateless, authority-less presentation layer**. It serves as a secure gateway for human-in-the-loop operations but possesses no intrinsic power to modify the ledger or bypass the monetary policy constraints defined in the settlement core. All security enforcement is performed server-side within the Closed Settlement Plane (CSP).
