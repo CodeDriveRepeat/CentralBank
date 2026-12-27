@@ -1,0 +1,20 @@
+[Unit]
+Description=CentralBank isolated reference lab ledger
+PartOf=centralbank-lab.target
+Before=centralbank-initialize.service
+
+[Service]
+User=centralbank
+Group=centralbank
+StateDirectory=centralbank-lab
+StateDirectoryMode=0700
+Environment=PATH=/opt/centralbank-tools/bin:/usr/bin:/bin
+WorkingDirectory=/var/lib/centralbank-lab
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ExecStart=/bin/bash /opt/centralbank/deploy/opentofu/hearthplane/runtime/ledger.sh
+TimeoutStopSec=60
+KillSignal=SIGINT

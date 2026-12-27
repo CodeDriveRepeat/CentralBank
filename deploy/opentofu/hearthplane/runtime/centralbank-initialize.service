@@ -1,0 +1,23 @@
+[Unit]
+Description=CentralBank isolated reference lab initialize
+PartOf=centralbank-lab.target
+Requires=centralbank-ledger.service
+After=centralbank-ledger.service
+Before=centralbank-api.service
+
+[Service]
+User=centralbank
+Group=centralbank
+StateDirectory=centralbank-lab
+StateDirectoryMode=0700
+Environment=PATH=/opt/centralbank-tools/bin:/usr/bin:/bin
+WorkingDirectory=/var/lib/centralbank-lab
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/bin/bash /opt/centralbank/deploy/opentofu/hearthplane/runtime/initialize.sh
+TimeoutStartSec=600

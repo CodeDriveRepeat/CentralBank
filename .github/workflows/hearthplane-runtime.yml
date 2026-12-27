@@ -1,0 +1,19 @@
+name: Hearthplane lab runtime
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Validate guest script syntax
+        run: bash -n deploy/opentofu/hearthplane/install.sh deploy/opentofu/hearthplane/runtime/ledger.sh deploy/opentofu/hearthplane/runtime/initialize.sh
+      - name: Verify retained-ledger and interrupted-deployment safeguards
+        run: python3 deploy/opentofu/hearthplane/runtime/tests/test_runtime.py
