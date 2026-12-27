@@ -22,6 +22,10 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.component }}/package-lock.json
       - run: npm ci
+      - name: Install gateway schema test dependencies
+        if: matrix.component == 'sdk'
+        working-directory: api
+        run: npm ci
       - run: npm run build
       - run: npm test -- --run
       - name: Dashboard lint

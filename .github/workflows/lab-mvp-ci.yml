@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: lab-mvp-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -62,6 +66,19 @@ jobs:
           node-version: '22.24.0'
           cache: npm
           cache-dependency-path: api/package-lock.json
+
+      - name: Start owned loopback Anvil
+        run: |
+          nohup anvil --host 127.0.0.1 --port 8545 --chain-id 31337 > /tmp/centralbank-anvil.log 2>&1 &
+          echo $! > /tmp/centralbank-anvil.pid
+          for i in $(seq 1 30); do
+            if curl -sf -X POST http://127.0.0.1:8545 -H 'content-type: application/json' --data '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/centralbank-anvil.log
+          exit 1
 
       - name: Run lab MVP smoke (Anvil → deploy → api/.env.lab)
         env:
@@ -159,7 +176,9 @@ jobs:
           if [[ -f /tmp/centralbank-api.pid ]]; then
             kill "$(cat /tmp/centralbank-api.pid)" 2>/dev/null || true
           fi
-          pkill -f '[a]nvil' 2>/dev/null || true
+          if [[ -f /tmp/centralbank-anvil.pid ]]; then
+            kill "$(cat /tmp/centralbank-anvil.pid)" 2>/dev/null || true
+          fi
 
   reconciliation-unit:
     name: Reconciliation-ref unit tests

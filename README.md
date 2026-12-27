@@ -6,7 +6,7 @@ CentralBank is a modular reference platform for issuing, governing, transferring
 
 The generic reference asset is the **Central Bank Digital Token (CBDT)**. CBDT is a technical protocol asset, not a currency, stablecoin, or claim of central-bank issuance.
 
-> **Project status:** Pre-MVP research and engineering reference implementation. CentralBank is not production financial infrastructure.
+> **Project status:** Tested **institutional reference MVP** on the isolated v1 lab path. [14 testable requirements](docs/mvp-requirements.md), [acceptance cases](docs/mvp-acceptance.md), and [dated evidence](docs/mvp-evidence-2026-12-27.md) define this milestone. CentralBank is not production financial infrastructure.
 
 ## Why CentralBank?
 
@@ -130,7 +130,7 @@ Institutional mTLS is an additional authentication factor, not a replacement for
 
 **Reference MVP** = runnable v1 institutional demo path (deploy + API + core flows). Tracked in [`docs/mvp-plan.md`](docs/mvp-plan.md). Lab smoke: `scripts/lab-mvp-smoke.sh` or `scripts/lab-mvp-smoke.ps1`.
 
-**Production / sovereign readiness** is a separate bar. CentralBank remains **pre-MVP** for production financial infrastructure even after the reference MVP checklist is green.
+**Production / sovereign readiness** is a separate bar. Reference-MVP acceptance does **not** approve production financial operation. Production gates below remain open.
 
 ## Production-readiness status
 
@@ -154,6 +154,20 @@ Major production blockers still include:
 These items should remain explicit release gates rather than being hidden behind an MVP label.
 
 Protocol v2 contract deployment is available through `contracts/script/DeployCentralBankV2.s.sol` (`make deploy-local-v2`). Lab API cutover uses `PROTOCOL_STACK=v2` / `scripts/lab-mvp-smoke-v2`; that does not by itself complete production readiness.
+
+## Run the reference MVP
+
+Validated toolchain: Node 22.24.0/npm 10.9.9, Foundry 1.7.1, and the pinned forge-std submodule. Use disposable local identities and valueless tokens. In one terminal, start `anvil --host 127.0.0.1 --chain-id 31337`. In another, from the repository root:
+
+```sh
+git submodule update --init --recursive
+./scripts/lab-mvp-smoke.sh
+cd api
+npm ci
+node --env-file=.env.lab --import tsx src/index.ts
+```
+
+The generated lab configuration binds the gateway to loopback. In another terminal, run `ENV_FILE=api/.env.lab ./scripts/lab-mvp-demo-checklist.sh` from root. Start the operator UI with `cd dashboard && npm ci && npm run dev`; its [guide](dashboard/README.md) explains gateway-verified lab access. Follow the [acceptance procedure](docs/mvp-acceptance.md) for SDK, security/audit and component checks. Respect the mutation rate window between acceptance suites. Stop only the lab processes you started when finished.
 
 ## Repository layout
 

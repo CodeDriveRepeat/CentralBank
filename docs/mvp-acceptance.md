@@ -1,6 +1,6 @@
 # Reference MVP acceptance
 
-Status: **pending**. This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
+Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). This is the acceptance contract for [CB-MVP requirements](mvp-requirements.md). Fill an evidence record for the exact candidate commit after running checks. Source availability and previous test counts do not populate PASS automatically.
 
 ## Required evidence record
 
@@ -61,7 +61,7 @@ Use isolated shell sessions and the documented tool versions. Run each block fro
 
 # tools/reconciliation-ref/
  npm ci
- CENTRALBANK_ENV=test npm test
+ env -u CENTRALBANK_ENV npm test
 ```
 
 From root, initialize the declared submodule with `git submodule update --init --recursive` if needed. A dependency failure is a FAIL, not permission to force an unsupported install. The SDK now supplies a committed lockfile and uses `npm ci`.

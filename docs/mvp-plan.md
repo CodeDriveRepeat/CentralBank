@@ -1,6 +1,6 @@
 # CentralBank reference MVP plan
 
-Status: **candidate; acceptance pending**. The authoritative scope is [CB-MVP-01–14](mvp-requirements.md), with pass/fail cases and evidence in [mvp-acceptance.md](mvp-acceptance.md). Existing source or CI wiring is implementation progress, not completed acceptance.
+Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). The authoritative scope is [CB-MVP-01–14](mvp-requirements.md), with pass/fail cases and evidence in [mvp-acceptance.md](mvp-acceptance.md). Existing source or CI wiring is implementation progress, not completed acceptance.
 
 | Workstream | Requirements | Required closure |
 | --- | --- | --- |

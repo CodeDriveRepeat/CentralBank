@@ -1,56 +1,85 @@
-# Reference MVP candidate evidence — 2026-12-27
+# Reference MVP acceptance evidence — 2026-12-27
 
-Decision: **candidate; final acceptance pending**. This record maps observed/reported evidence to [CB-MVP-01–14](mvp-requirements.md) and [the acceptance cases](mvp-acceptance.md). It is not a sovereign production approval or independent audit.
+Decision: **accepted as an isolated v1 institutional reference MVP** against [CB-MVP-01–14](mvp-requirements.md) and [the acceptance cases](mvp-acceptance.md). This is a local engineering acceptance decision, not production approval, an external security audit or regulatory certification.
 
-Candidate commit: **pending final implementation commit and clean-tree verification by the coordinating reviewer**. The expert review started at `5424f57007bc66f0d7203a6295da4c449eb81080`; the implementation evidence below includes subsequent working-tree changes. That source-review SHA is not the final tested release SHA. UTC run date: 2026-12-27. SDK commands used Node 22.24.0; final evidence must retain exact component tool/runtime versions.
+Validated implementation: `c3a9deee4559deb5fe9c49b72b527a972118c313`. Implementing experts ran the checks in the working tree and the coordinator committed that implementation, verified a clean tree, inspected final results and consolidated this record. Later documentation/publication commits do not change application behavior. The initial source-review SHA `5424f57` is historical and is not the accepted implementation. Machine-readable results and non-secret deployment/receipt information are in [the evidence manifest](evidence/reference-mvp-2026-12-27.json).
 
-## Evidence matrix
+Toolchain: Linux x86_64, Node **22.24.0**, npm **10.9.9**, Foundry **1.7.1**. The official Foundry archive SHA-256 matched GitHub's release-asset digest: `cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b`. The declared forge-std submodule was initialized at its pinned commit. Initial SDK lock generation used already-installed npm 11.19.1 after npm 10's resolver failed; subsequent ordinary npm 10 clean installs passed without forcing peers.
 
-“Observed” identifies commands run by the technical-writer/SDK implementer. “Reported” identifies results delivered by another implementing expert or coordinating reviewer; final raw artifacts and commit association still require consolidation. No row is declared accepted while that work remains pending.
+## Acceptance matrix
 
-| ID | Evidence available | Limit / remaining acceptance check |
-| --- | --- | --- |
-| CB-MVP-01 | Reported contracts: 146 tests and CI invariant profile with two invariants at 1,000 runs. Reported dashboard: 26 tests, lint and build. Observed SDK: normal `npm ci`, CJS/ESM/declaration build and five HTTP/helper tests passed; lockfile committed in candidate changes. API earlier 93 passed/16 skipped; coordinating reviewer is running final/additional checks. | Final API counts, all component clean-build outputs, exact versions and candidate SHA remain pending. Skipped suites must be mapped, not counted as passes. |
-| CB-MVP-02 | Protocol expert reports successful fresh loopback v1 deploy, refreshed API configuration/startup and final full lab checklist. SDK live fixture reached deployed contracts and API. | Attach sanitized deploy addresses, chain ID/code checks and process-cleanup record for final candidate. |
-| CB-MVP-03 | Final checklist reports bank/payer/payee registration; six deployed-contract ABI cases passed. Observed SDK registered fresh random bank and individuals and read the payer wallet. | Coordinate unauthorized-registration evidence from final API/negative suites; positive registration alone is insufficient. |
-| CB-MVP-04 | Final checklist includes mint and burn with exact final supply 59,900 minor units. Observed SDK minted 1,000 and burned 50 with exact supply delta +950. | Attach unauthorized/invalid mutation and unchanged-state evidence; do not infer it from positive flows. |
-| CB-MVP-05 | Checklist reports payer-signed transfer and state assertions. Observed SDK payer signed the intended token transfer, SDK relayed it, and reads verified payer 900/payee 100 before burn/payment. | Final negative unsigned/mismatch/replay evidence and its executed, non-skipped test identifiers remain to be linked. |
-| CB-MVP-06 | Protocol expert reports waterfall state/conservation checks in the final checklist and contract regressions within 146 passing tests. | Attach specific invalid-link/capacity rejection cases and state assertions required by the matrix. |
-| CB-MVP-07 | Checklist reports delivery payment RELEASED and no duplicate payout. Observed SDK created/read a payer-signed 200-unit delivery payment and signed delivery confirmation; final payer 650/payee 300 with unchanged post-burn supply. | Final wrong-actor/invalid-condition lifecycle regression evidence remains to be linked by the coordinator. SDK live case verifies delivery completion, not every conditional mode. |
-| CB-MVP-08 | Final checklist reports actual transfer rejection during freeze and pause, balance preservation and authorized recovery. Browser check reportedly exercised API-backed pause/resume. | Attach the negative/recovery response/state artifacts; a displayed success is not the sole proof. |
-| CB-MVP-09 | Gateway implementation and regression additions reported; final API run is ongoing. SDK fixture uses lab demo roles only. | **Pending:** final active/revoked/expired-authorizer, caller/body-bound idempotency, conflicting/concurrent retry and mounted identity rejection results. Demo credentials and mocked middleware do not establish real institutional mTLS. |
-| CB-MVP-10 | Coordinator reports 26 dashboard tests, successful lint/build, browser login, pause/resume, logout and 390-pixel mobile layout without overflow. | Attach request/error/unavailable-state coverage and browser notes for final UI; verify no unsupported control or operational value presents fabricated success/state. |
-| CB-MVP-11 | Observed actual SDK HTTP methods satisfy strict gateway schemas; errors propagate (five unit/HTTP tests). Live lab test passed with SDK registration, mint/read/signed transfer/burn/payment lifecycle and exact balance/supply assertions. | Live fixture is explicit opt-in; normal runs skip it. SDK cancellation/dispute/resolution payloads are exercised by HTTP schema tests, not the live delivery-only fixture. Final requirement review must preserve that distinction. |
-| CB-MVP-12 | Protocol expert reports profile coherence and reconciliation step passing in final checklist; reconciliation separately eight tests passed. | Attach coherent/mismatch and invalid/duplicate batch case names/results; do not replace local deterministic lab evidence with a production reconciliation claim. |
-| CB-MVP-13 | Real audit service/query implementation exists with earlier regression coverage; coordinator is executing additional API/runtime evidence checks. | **Pending:** final counts and sanitized real accepted/rejected operation correlation/read artifacts plus permission/I/O/corruption/scan-cap evidence. |
-| CB-MVP-14 | Requirements, acceptance matrix, technical-writer role/skill and this traceability record exist; source, fixture, chain and browser evidence are distinguished. | **Pending:** final candidate SHA/dirty state, exact final command outcomes/artifacts and per-case decision. Keep public status candidate until reviewed completeness. |
+All rows below pass within the explicitly isolated reference scope. Evidence combines executable contract/API tests, deployed-chain flows, actual SDK HTTP/chain calls and browser observations; these proof levels are not interchangeable. Temporary local logs are reproducibility aids, not permanent hosted artifacts. The requirements and maintained tests are committed; CI retains the sanitized lab logs when that workflow executes.
 
-## Observed SDK commands and artifacts
+| ID | Decision and evidence |
+| --- | --- |
+| CB-MVP-01 | **PASS.** Locked installs passed for root development tooling, API, dashboard, SDK and reconciliation. Contract/API/dashboard/SDK/site builds passed. Contracts: **150 passed, 0 skipped**; API: **97 passed, 16 skipped**; dashboard: **27 passed** plus lint; SDK: **7 passed, 1 opt-in skipped**; reconciliation: **12 passed**. Mandatory gated chain/SDK cases executed separately below. |
+| CB-MVP-02 | **PASS.** Latest v1 source built/deployed on loopback Anvil chain **31337**; all four configured contract addresses had nonempty deployed code. Gateway started with `API_HOST=127.0.0.1`, matching generated `.env.lab`, and health responded. Only disposable keys/valueless tokens were used. Owned-process cleanup is recorded below. |
+| CB-MVP-03 | **PASS.** Latest-source checklist registered/read bank and individuals; **6 deployed ABI tests** passed with unique fixtures. SDK registered/read fresh wallets. `CentralBankIntegrationTest.test_UnauthorizedRegistrationPreservesRegistryBalancesAndSupply` and `WalletRegistryTest.test_RegisterWallet_RevertsIfNotRegistrar` verify rejection and unchanged registry/balances/supply. |
+| CB-MVP-04 | **PASS.** Checklist mint/burn assertions reached payer **9,900** and supply **59,900** minor units before later fixtures. Actual SDK mint 1,000/burn 50 verified supply delta **+950**. `DigitalTokenTest.test_MintRejectsNonMinter` / `test_BurnRejectsNonBurner` assert no balance/supply delta; supplemental mounted API unauthorized mint returned **403** with unchanged funds. |
+| CB-MVP-05 | **PASS.** Checklist, actual SDK and supplemental gateway script executed payer-signed transfers with exact debit/credit and conserved supply. `payer-custody.test.ts` rejects wrong wallet, changed payee/proof and absent authorization. Live missing/invalid credentials returned **401**, unsigned transfer **400**, changed replay **409**; correct replay returned the original receipt with no second transfer. |
+| CB-MVP-06 | **PASS.** Latest checklist asserted wallet/bank excess routing and conserved balances. `CentralBankIntegrationTest.test_WaterfallRejectsMissingInvalidInactiveAndUnregisteredBankWithoutMutation` covers bad links with no state delta; `test_AutomaticWaterfallInvalidBankRevertsEntireTransfer` verifies atomic rollback. V2 finite/unset-capacity regressions and fuzz tests passed as the separate parallel-track checks. |
+| CB-MVP-07 | **PASS.** Checklist and real SDK created/read/confirmed delivery payments; released custody reached the intended payee. Checklist asserts RELEASED and duplicate-release rejection. `ConditionalPaymentsGenericTest` checks unauthorized actor, premature time-lock, wrong condition type and duplicate confirmation with no payout or lifecycle corruption. Signed payload mismatches are rejected before broadcast by API custody tests. |
+| CB-MVP-08 | **PASS.** Latest checklist and supplemental script verified real freeze/pause rejection, unchanged balances/supply and authorized recovery followed by successful transfer. Browser pause/resume returned real transaction receipts and the overview subsequently showed `isPaused=false`. |
+| CB-MVP-09 | **PASS.** Mounted `gateway-security-regression.test.ts` uses real credential middleware and covers authentication/permissions before replay, caller/method/route/body binding, pending/conflicting retries, failed-outcome retention, status preservation, lifecycle uniqueness, revoked/expired authorizers and registered JWT identity. Signature regressions cover timestamp-window nonce retention, raw request binding and API-key/Bearer ambiguity. Live registered JWT access was accepted before revocation and **401** after; no middleware bypass was used. mTLS tests validate configured gate behavior; live institutional ingress is excluded. |
+| CB-MVP-10 | **PASS.** **27** dashboard tests assert complete authenticated payloads, pending-state behavior, no false success on API failure, stable retries, role/direct-route guards, escrow case IDs, audit and unsupported data. Lint/build passed after a clean install. Browser observations verified real login, overview, pause/resume receipts, logout, confirmation focus and mobile **390px** document width without overflow. Final overview uses actual values/cards and collapsed diagnostics. |
+| CB-MVP-11 | **PASS.** SDK HTTP tests invoke actual client methods against gateway schemas for transfers, issuance and conditional lifecycle payloads/errors. Final opt-in run: **3 passed, 0 skipped** (two isolation guards plus one actual gateway/chain flow). It registered/read wallets, minted, transferred, burned and settled delivery, asserting final payer **650**, payee **300**, supply delta **+950**. Cancellation/dispute/resolution payloads have HTTP/schema evidence, not additional live condition-mode claims. |
+| CB-MVP-12 | **PASS.** Profile-coherence tests accept the matching profile and reject inconsistent policy flags. Reconciliation **12 tests** include real child-server HTTP valid totals (**120 + -20 = 100**), sequential/concurrent duplicate rejection without double processing, invalid batch/null/malformed input and storage-error recovery. A delayed-storage fixture reproduced the race before serialization fixed it. Child cleanup verifies normal SIGTERM exit. Signatures remain opaque lab references, not authenticated offline-money evidence. |
+| CB-MVP-13 | **PASS.** Audit query tests verify actual correlation/summary totals, pagination, permissions, missing files and explicit corrupt/I/O/scan-cap failures. Three middleware regressions verify bounded correlation and correct success/failure outcomes. Final live script queried its actual correlated **401 failure**, rejected nonadmin reads with **403**, and replaced an oversized correlation header with a UUID. Audit remains a local file, not distributed append-only retention. |
+| CB-MVP-14 | **PASS for local reference acceptance.** Stable SHALL requirements, Given/When/Then cases, this matrix, exact implementation SHA, sanitized receipt/deployment manifest, skip accounting and remaining production gates are retained. Hosted CI is a separate proof level and was not assumed green from these local results. Public status must retain this qualification. |
 
-From `sdk/`, normal locked installation and build succeeded with Node 22.24.0/npm 10.9.9:
+## Commands and artifact ledger
+
+Use the documented toolchain on PATH. From the indicated directory, the final commands returned exit 0:
 
 ```bash
+# contracts/
+forge build --sizes
+forge test -vvv
+FOUNDRY_PROFILE=ci forge test --match-contract DigitalTokenInvariantTest -vvv
+
+# api/
 npm ci --no-audit --no-fund
 npm run build
 npm test -- --run
+CENTRALBANK_INTEGRATION_RPC_URL=http://127.0.0.1:8545 \
+  node --env-file=.env.lab node_modules/vitest/vitest.mjs run test/chain-integration.test.ts
+
+# dashboard/
+npm ci --no-audit --no-fund
+npm run build
+npm run lint
+npm test
+
+# sdk/
+npm ci --no-audit --no-fund
+npm run build
+npm test -- --run
+CENTRALBANK_SDK_INTEGRATION=1 \
+  node --env-file=../api/.env.lab node_modules/vitest/vitest.mjs run src/lab.test.ts
+
+# tools/reconciliation-ref/
+npm ci --no-audit --no-fund
+env -u CENTRALBANK_ENV npm test
+
+# root, against the disposable v1 gateway
+./scripts/lab-mvp-demo-checklist.sh
+node scripts/mvp-security-acceptance.mjs
+python3 scripts/validate-agent-guidance.py
+python3 scripts/validate-agent-guidance.py --self-test
+node website/build.mjs
+node --check website/site.js
 ```
 
-At the initial implementation point, HTTP/helper tests were five passed. Adding `src/lab.test.ts` produced five passed/one explicitly skipped in a normal run. Later isolation-gate checks added two passing tests; their targeted run was two passed/one skipped. Preserve the final combined totals from the coordinating run rather than adding historical runs together.
+The core checklist uses `ENV_FILE=api/.env.lab` when the default `.env` has not been prepared. The SDK and security suites run serially after it. Respect the mutation limiter's window between suites. Direct ABI fixture transactions from the operator require restarting the API before further operator-signed SDK/API actions; the gateway must reload the pending nonce. No signature, mTLS, role or rate control was disabled to obtain a pass.
 
-Initial lock generation encountered npm 10 Arborist `edgesOut` failures. The already installed npm 11.19.1 CLI resolved the lockfile on Node 22, without peer bypass or global installation. Subsequent ordinary npm 10 `npm ci` passed. This is provenance for dependency resolution, not an unresolved install failure.
+Local final logs: `/tmp/centralbank-contract-build-final.log`, `/tmp/centralbank-contract-tests-final.log`, `/tmp/centralbank-invariants-ci-final.log`, `/tmp/centralbank-chain-integration-final.log`, `/tmp/centralbank-checklist-final.log`, `/tmp/centralbank-api-final.log`, `/tmp/centralbank-dashboard-final.log`, `/tmp/centralbank-sdk-final.log`, `/tmp/centralbank-sdk-live-final.log`, `/tmp/centralbank-security-acceptance-final.log`, and `/tmp/recon-concurrent-after.out`. They are temporary and not external assurance. The machine-readable committed manifest retains the non-secret final results and sample transaction/correlation. Generated `.env.lab`, signing keys and tokens are excluded from Git and published artifacts.
 
-The explicit live SDK run loaded generated `api/.env.lab` in an isolated shell and executed:
+## Skip accounting and exclusions
 
-```bash
-CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts
-```
+The ordinary API run's **16 skips** are six opt-in deployed ABI tests plus ten legacy emergency/availability simulation cases. The six ABI cases ran separately and passed. Mandatory custody, freeze/pause recovery, authorization, revocation and audit scenarios are covered by the active contract/API regressions, enhanced checklist and live security script listed above. The ten historical simulation cases remain deferred and were not counted as passes or substituted for new acceptance evidence. They are not the release gate; the explicit CB-MVP cases are.
 
-Result: one live test passed in about two seconds, no skipped live case. Local stdout artifact: `/tmp/centralbank-sdk-live.out` (temporary, not a durable CI artifact). It used random wallet addresses and unlocked Anvil account 1 only for payer gas funding; it did not send direct transactions from the shared API operator. It ran serially after the final protocol checklist, so its +950 supply delta must not be confused with the checklist's earlier absolute 59,900 supply assertion.
+The ordinary SDK run's one skipped live case ran separately with opt-in enabled, along with two isolation checks. Production KMS/HSM signing, restart/multi-replica replay safety, durable distributed audit/reconciliation, hardened sovereign deployment, native Windows runtime, live institutional ingress/PKI, V2 registry/conditional payments and non-balance migration remain unverified or out of scope. Generic rejected signed chain transactions currently surface as HTTP 500; acceptance verifies rejection and unchanged state, not a richer public revert taxonomy.
 
-The fixture now checks expected loopback HTTP RPC/API endpoints before connecting and requires actual chain ID 31337 before funding or any economic send. Pure local gate regressions reject external/HTTPS/altered endpoints and non-lab chain IDs; these checks are separate from the earlier successful live run. The opt-in does not permit external networks. Fresh full-checklist reruns require a fresh deployment and API restart; the SDK test itself uses fresh wallets and relative supply deltas.
+## Cleanup and publication
 
-## Closure still required
-
-The coordinating reviewer must attach the final component/chain/browser artifacts, resolve each remaining row against the exact acceptance cases, record final commit and clean-tree state, and explicitly decide accept or retain candidate. Neither a broad test total nor a successful smoke/checklist alone fills missing cases. Failure or non-execution of a mandatory acceptance case retains candidate status.
-
-Production signing, durable distributed state and append-only retention, hardened sovereign deployments, independent security assessment, V2 registry/conditional-payment support and non-balance migration remain outside this reference-MVP acceptance. CentralBank/CBDT have no central-bank affiliation or inherent monetary value.
+The local preview and gateway were stopped through their owned execution sessions. The protocol reviewer stopped its owned Anvil session and confirmed PID 3077293 no longer exists. No unrelated chain or gateway process was targeted. Hosted CI/publication remains separate from this source acceptance. Publishing the informational GitHub Pages site does not deploy a payment network or API.

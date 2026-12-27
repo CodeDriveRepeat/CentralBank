@@ -1,5 +1,7 @@
 # CentralBank expert-role review — 2026-12-27
 
+Follow-up: this document preserves the original review findings. Their implementation and regression closure are recorded in [the reference-MVP acceptance](../mvp-evidence-2026-12-27.md); the historical “open” labels below describe the reviewed baseline, not the accepted implementation.
+
 ## Scope and result
 
 Reviewed source commit `5424f57007bc66f0d7203a6295da4c449eb81080` on `codex/feature-gaps-project-site`, origin `https://github.com/CodeDriveRepeat/CentralBank.git`, with agent-guidance changes in the working tree. Three independent AI reviewers explicitly loaded the repository's [protocol](../../.agents/roles/protocol-reviewer.md), [gateway security](../../.agents/roles/gateway-security-reviewer.md), and [release quality](../../.agents/roles/release-quality-reviewer.md) roles and linked skills. The coordinating agent checked implementation references and consolidated results. This is an engineering review, not an external audit, production exploitation assessment or compliance certification.
@@ -105,3 +107,23 @@ Known production gates remain open: KMS/HSM signing, durable distributed request
 4. Release/deployment: move RQ-04 validation before mutation and rehearse in an isolated authorized environment.
 
 Record implementation commits and regression outcomes against each ID before closure. None is fixed by this review.
+
+
+## Reference-MVP remediation closure
+
+Implementation `c3a9deee4559deb5fe9c49b72b527a972118c313` addresses all eight findings within the isolated reference scope:
+
+| Finding | Closure evidence |
+| --- | --- |
+| GW-01 | Mounted replay/authorization/concurrency/status regressions and live authenticated replay/conflict rejection |
+| GW-02 | Central lifecycle validation plus revoked/expired JWT/API-key/authorizer tests and live revoked JWT rejection |
+| GW-03 | Duplicate registration and inactive-authorizer regressions preserving lifecycle metadata |
+| PRO-01 | Unset/finite-limit transfer/waterfall tests within the 150 passing contracts |
+| PRO-02 | Keyed deploy rejects duplicate recovery authority; emergency-policy dual-control regressions pass |
+| RQ-01 | 27 dashboard tests, real request/receipt/error states and browser pause/resume/logout checks |
+| RQ-02 | SDK transport/schema tests and actual signed gateway/chain flow |
+| RQ-03 | Clean locked dashboard install, lint and production build |
+
+RQ-04's branch/confirmation rejection now runs in the prerequisite validation job before credentials and deployment. Local preflight tests reject production from a feature branch and missing confirmation, accept permitted inputs, and verify `deploy` depends on validation. No production deployment was exercised.
+
+Closure applies to the reference implementation and its stated evidence. It does not close the separate production gates or replace independent assessment.

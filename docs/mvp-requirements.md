@@ -1,6 +1,6 @@
 # Institutional reference MVP requirements
 
-Status: **candidate; acceptance not established**. These requirements define a complete, isolated **v1 institutional reference MVP**, not production sovereign financial infrastructure. [Acceptance cases](mvp-acceptance.md) own pass/fail checks; [the plan](mvp-plan.md) owns implementation sequencing. No requirement below is marked passed by this document.
+Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). These requirements define a complete, isolated **v1 institutional reference MVP**, not production sovereign financial infrastructure. [Acceptance cases](mvp-acceptance.md) own pass/fail checks; [the plan](mvp-plan.md) owns implementation sequencing. The dated evidence record carries each pass decision; this specification defines the criteria.
 
 The system boundary includes the deployed v1 contracts, mounted institutional gateway, bank SDK, operator dashboard and local reconciliation tooling. The informational website describes that boundary without connecting to settlement. Use disposable identities and valueless local tokens. V2 remains a separate parallel track; its availability does not substitute for the complete v1 path.
 

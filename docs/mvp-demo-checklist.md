@@ -1,6 +1,6 @@
 # Reference MVP demo procedure (v1)
 
-This procedure supports [the requirements](mvp-requirements.md) and [acceptance matrix](mvp-acceptance.md). **All results are pending until recorded for a candidate commit.** Do not mark every requirement passed after one script returns zero.
+This procedure supports [the requirements](mvp-requirements.md) and [acceptance matrix](mvp-acceptance.md). Each new candidate requires its own recorded results; the [2026-12-27 reference-MVP acceptance](mvp-evidence-2026-12-27.md) identifies the accepted implementation. Do not mark every requirement passed after one script returns zero.
 
 Use an isolated disposable loopback lab, not production credentials or funds. Prerequisites: compatible Node/npm, Foundry (`forge`, `cast`, `anvil`), curl, declared contract submodule and installed API dependencies. Record versions, candidate SHA and dirty state. Keep generated environments and keys untracked.
 

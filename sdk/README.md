@@ -201,3 +201,6 @@ CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts
 ```
 
 This creates random registered wallets, funds the payer using unlocked Anvil account 1, invokes actual SDK issuance/read/signed-transfer/burn/conditional-payment methods, and checks balances and supply deltas. Run serially with other lab scripts that assert global supply. Without the opt-in this test is skipped, which is not runtime acceptance evidence. Fresh full-checklist reruns require a fresh deployment and restarted API configuration.
+
+
+The request-contract tests import the actual gateway schemas, so install `api/` dependencies before running the full SDK test suite from a fresh checkout (`npm ci --prefix api`). Building or consuming the SDK package itself does not require the API package. CI installs this test prerequisite explicitly.

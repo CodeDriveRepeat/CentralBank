@@ -11,7 +11,7 @@ CentralBank is the reference platform for the **CentralBank Digital Token Protoc
 - Settlement transitions must be deterministic and replayable. Logs use structured JSON; do not log secrets, personal data or raw sensitive payloads.
 - Sanctions freeze transfers while preserving balances. Confiscation requires legal authority, escrow and the configured governance threshold.
 - Terminal integrations are acquirer-mediated. Do not bypass processors, handle PAN/PIN/cardholder data, store value or execute settlement on terminals, or assume permanent connectivity. Validate offline limits and produce relevant payment/compliance evidence for integration changes.
-- CentralBank is pre-MVP research infrastructure. Never claim ECB/Eurosystem/national-central-bank issuance, endorsement or operation, production readiness, or regulatory compliance from a build or source review.
+- CentralBank is an isolated reference MVP with acceptance tracked in `docs/mvp-evidence-2026-12-27.md`. Never claim ECB/Eurosystem/national-central-bank issuance, endorsement or operation, production readiness, or regulatory compliance from a build or source review.
 
 ## Current integration paths
 
