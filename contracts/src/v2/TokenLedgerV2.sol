@@ -4,6 +4,10 @@ pragma solidity ^0.8.20;
 import "./interfaces/ITokenLedgerV2.sol";
 import "./interfaces/ITransferPolicyV2.sol";
 
+interface IWaterfallRouter {
+    function routeTransfer(address wallet, uint256 amount) external view returns (address settlement, uint256 swept);
+}
+
 contract TokenLedgerV2 is ITokenLedgerV2 {
     string public constant name = "Central Bank Digital Token";
     string public constant symbol = "CBDT";
@@ -15,6 +19,8 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
 
     address public immutable governance;
     ITransferPolicyV2 public transferPolicy;
+    ITransferPolicyV2 public issuancePolicy;
+    IWaterfallRouter public waterfallRouter;
 
     uint256 private _totalSupply;
     mapping(address => uint256) private _balances;
@@ -26,6 +32,7 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
     event Approval(address indexed owner, address indexed spender, uint256 value);
     event ControllerCapabilitiesUpdated(address indexed controller, uint8 capabilities);
     event TransferPolicyUpdated(address indexed previousPolicy, address indexed newPolicy);
+    event IssuancePolicyUpdated(address indexed previousPolicy, address indexed newPolicy);
     event ControllerMint(address indexed controller, address indexed to, uint256 amount, bytes32 operationDigest);
     event ControllerBurn(address indexed controller, address indexed from, uint256 amount, bytes32 operationDigest);
 
@@ -75,8 +82,18 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
         emit TransferPolicyUpdated(previous, policy);
     }
 
+    function setIssuancePolicy(address policy) external onlyGovernance {
+        address previous = address(issuancePolicy);
+        issuancePolicy = ITransferPolicyV2(policy);
+        emit IssuancePolicyUpdated(previous, policy);
+    }
+
+    function setWaterfallRouter(address router) external onlyGovernance {
+        waterfallRouter = IWaterfallRouter(router);
+    }
+
     function transfer(address to, uint256 amount) external returns (bool) {
-        _move(msg.sender, msg.sender, to, amount);
+        _transfer(msg.sender, msg.sender, to, amount);
         return true;
     }
 
@@ -96,7 +113,7 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
             }
             emit Approval(from, msg.sender, _allowances[from][msg.sender]);
         }
-        _move(msg.sender, from, to, amount);
+        _transfer(msg.sender, from, to, amount);
         return true;
     }
 
@@ -107,6 +124,7 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
     function controllerMint(address to, uint256 amount, bytes32 clientKey) external onlyCapability(CAPABILITY_MINT) {
         if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
+        if (address(issuancePolicy) != address(0)) issuancePolicy.validateTransfer(msg.sender, address(0), to, amount);
         bytes32 operationDigest = _consumeOperation(msg.sender, this.controllerMint.selector, clientKey);
         _totalSupply += amount;
         _balances[to] += amount;
@@ -118,6 +136,9 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
         if (from == address(0)) revert ZeroAddress();
         if (amount == 0) revert InvalidAmount();
         if (_balances[from] < amount) revert InsufficientBalance();
+        if (address(issuancePolicy) != address(0)) {
+            issuancePolicy.validateTransfer(msg.sender, from, address(0), amount);
+        }
         bytes32 operationDigest = _consumeOperation(msg.sender, this.controllerBurn.selector, clientKey);
         _balances[from] -= amount;
         _totalSupply -= amount;
@@ -127,6 +148,24 @@ contract TokenLedgerV2 is ITokenLedgerV2 {
 
     function operationDigest(address controller, bytes4 selector, bytes32 clientKey) external view returns (bytes32) {
         return keccak256(abi.encode(block.chainid, address(this), controller, selector, clientKey));
+    }
+
+    function _transfer(address operator, address from, address to, uint256 amount) internal {
+        if (address(waterfallRouter) != address(0) && from != to) {
+            (address settlement, uint256 swept) = waterfallRouter.routeTransfer(to, amount);
+            if (swept > 0) {
+                if (swept > amount) revert InvalidAmount();
+                if (_balances[from] < amount) revert InsufficientBalance();
+                // Even a fully swept payment must validate its intended recipient (for example sanctions).
+                if (amount == swept && address(transferPolicy) != address(0)) {
+                    transferPolicy.validateTransfer(operator, from, to, 0);
+                }
+                if (amount > swept) _move(operator, from, to, amount - swept);
+                _move(operator, from, settlement, swept);
+                return;
+            }
+        }
+        _move(operator, from, to, amount);
     }
 
     function _move(address operator, address from, address to, uint256 amount) internal {

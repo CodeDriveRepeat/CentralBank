@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Contract, Interface, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from 'ethers';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { CentralBankClient } from './client';
 import { ConditionType, WalletType } from './types';
 
@@ -31,8 +32,8 @@ describe('lab isolation gates', () => {
 });
 
 // Opt in only for a disposable lab; skipped tests are not runtime acceptance.
-describe.skipIf(process.env.CENTRALBANK_SDK_INTEGRATION !== '1')('SDK against deployed v1 lab gateway', () => {
-  it('registers, mints, reads, transfers, burns and settles a signed delivery payment', async () => {
+describe.skipIf(process.env.CENTRALBANK_SDK_INTEGRATION !== '1')('SDK against deployed modular lab gateway', () => {
+  it('executes modular custody, immutable escrow and dual-authority global recovery', async () => {
     const rpcUrl = process.env.BLOCKCHAIN_RPC_URL || 'http://127.0.0.1:8545';
     const apiUrl = process.env.CENTRALBANK_SDK_API_URL || 'http://127.0.0.1:3000/api/v1';
     assertLabUrl(rpcUrl, '8545', '/');
@@ -40,16 +41,19 @@ describe.skipIf(process.env.CENTRALBANK_SDK_INTEGRATION !== '1')('SDK against de
     const provider = new JsonRpcProvider(rpcUrl, undefined, { cacheTimeout: -1 });
     try {
       assertLabChain((await provider.getNetwork()).chainId);
-      const tokenAddress = process.env.CONTRACT_DIGITAL_TOKEN!;
+      const tokenAddress = process.env.CONTRACT_TOKEN_LEDGER!;
       const paymentsAddress = process.env.CONTRACT_CONDITIONAL_PAYMENTS!;
+      const emergencyAddress = process.env.CONTRACT_EMERGENCY_POLICY!;
+      if (!tokenAddress || !paymentsAddress || !emergencyAddress) throw new Error('CONTRACT_TOKEN_LEDGER, CONTRACT_CONDITIONAL_PAYMENTS and CONTRACT_EMERGENCY_POLICY are required for the modular lab');
       expect(await provider.getCode(tokenAddress)).not.toBe('0x');
+      expect(await provider.getCode(paymentsAddress)).not.toBe('0x');
       const issuer = new CentralBankClient({ apiUrl, apiKey: 'demo-ecb-key' });
       const registrar = new CentralBankClient({ apiUrl, apiKey: 'demo-psp-key' });
       const bankClient = new CentralBankClient({ apiUrl, apiKey: 'demo-bank-key' });
       const payer = Wallet.createRandom().connect(provider);
       const payee = Wallet.createRandom().address;
       const bank = Wallet.createRandom().address;
-      const funding = await provider.getSigner(1);
+      const funding = await provider.getSigner(5);
       await (await funding.sendTransaction({ to: payer.address, value: 10n ** 18n })).wait();
       const kycHash = keccak256(toUtf8Bytes('disposable-sdk-lab'));
       await registrar.registerWallet({ address: bank, type: WalletType.BANK, kycHash });
@@ -80,7 +84,41 @@ describe.skipIf(process.env.CENTRALBANK_SDK_INTEGRATION !== '1')('SDK against de
       expect((await issuer.getBalance(payee)).balance).toBe('300');
       expect((await issuer.getBalance(payer.address)).balance).toBe('650');
       expect(BigInt((await issuer.getTotalSupply()).totalSupply)).toBe(supplyBefore + 950n);
-      console.log(JSON.stringify({ sdkLab: 'passed', payer: payer.address, payee, bank, paymentId: created.paymentId, supplyDelta: '950', payerBalance: '650', payeeBalance: '300' }));
+      const placed = await issuer.placeEscrow({ account: payer.address, beneficiary: payee, amount: 50, expiry: 0, legalBasis: 'SDK lab release case', idempotencyKey: randomUUID() });
+      const caseState = await issuer.getEscrowCase(placed.escrowId);
+      expect(caseState.source.toLowerCase()).toBe(payer.address.toLowerCase());
+      expect(caseState.beneficiary.toLowerCase()).toBe(payee.toLowerCase());
+      expect(caseState.amount).toBe('50');
+      expect(Number(caseState.state)).toBe(1);
+      await expect(issuer.releaseEscrow({ account: bank, to: payee, escrowId: placed.escrowId, idempotencyKey: randomUUID() })).rejects.toThrow('Escrow source or beneficiary does not match the request');
+      await expect(issuer.releaseEscrow({ account: payer.address, to: bank, escrowId: placed.escrowId, idempotencyKey: randomUUID() })).rejects.toThrow('Escrow source or beneficiary does not match the request');
+      expect((await issuer.getBalance(payer.address)).balance).toBe('600');
+      expect((await issuer.getBalance(payee)).balance).toBe('300');
+      expect((await issuer.getBalance(bank)).balance).toBe('0');
+      expect(BigInt((await issuer.getTotalSupply()).totalSupply)).toBe(supplyBefore + 950n);
+      expect(Number((await issuer.getEscrowCase(placed.escrowId)).state)).toBe(1);
+      await issuer.releaseEscrow({ account: payer.address, to: payee, escrowId: placed.escrowId, idempotencyKey: randomUUID() });
+      expect(Number((await issuer.getEscrowCase(placed.escrowId)).state)).toBe(2);
+      const burnCase = await issuer.placeEscrow({ account: payer.address, beneficiary: payee, amount: 30, expiry: 0, legalBasis: 'SDK lab burn case', idempotencyKey: randomUUID() });
+      await issuer.burnEscrow({ account: payer.address, escrowId: burnCase.escrowId, idempotencyKey: randomUUID() });
+      expect(Number((await issuer.getEscrowCase(burnCase.escrowId)).state)).toBe(3);
+      expect((await issuer.getBalance(payer.address)).balance).toBe('570');
+      expect((await issuer.getBalance(payee)).balance).toBe('350');
+      expect(BigInt((await issuer.getTotalSupply()).totalSupply)).toBe(supplyBefore + 920n);
+      const emergency = new Contract(emergencyAddress, ['function transfersPaused() view returns(bool)'], provider);
+      // Respect the institutional mutation window before the recovery exercise.
+      await setTimeout(61000);
+      await issuer.pauseLedger();
+      expect(await emergency.getFunction('transfersPaused')()).toBe(true);
+      const proposed = await issuer.proposeLedgerResume();
+      expect(proposed.action).toBe('unpause_proposed');
+      expect(await emergency.getFunction('transfersPaused')()).toBe(true);
+      await issuer.confirmLedgerResume();
+      expect(await emergency.getFunction('transfersPaused')()).toBe(false);
+      expect((await issuer.getBalance(payer.address)).balance).toBe('570');
+      expect((await issuer.getBalance(payee)).balance).toBe('350');
+      expect(BigInt((await issuer.getTotalSupply()).totalSupply)).toBe(supplyBefore + 920n);
+      console.log(JSON.stringify({ sdkLab: 'passed', payer: payer.address, payee, bank, paymentId: created.paymentId, releasedEscrowId: placed.escrowId, burnedEscrowId: burnCase.escrowId, supplyDelta: '920', payerBalance: '570', payeeBalance: '350', ledgerPaused: false }));
     } finally { provider.destroy(); }
-  }, 60000);
+  }, 150000);
 });

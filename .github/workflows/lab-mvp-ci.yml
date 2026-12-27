@@ -98,8 +98,14 @@ jobs:
           test -f api/.env.lab
           grep -E '^CONTRACT_PERMISSIONING=0x[a-fA-F0-9]{40}$' api/.env.lab
           grep -E '^CONTRACT_WALLET_REGISTRY=0x[a-fA-F0-9]{40}$' api/.env.lab
-          grep -E '^CONTRACT_DIGITAL_TOKEN=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_TOKEN_LEDGER=0x[a-fA-F0-9]{40}$' api/.env.lab
           grep -E '^CONTRACT_CONDITIONAL_PAYMENTS=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_MINT_BURN_CONTROLLER=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_ESCROW_CONTROLLER=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_WATERFALL_CONTROLLER=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_SANCTIONS_POLICY=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_EMERGENCY_POLICY=0x[a-fA-F0-9]{40}$' api/.env.lab
+          grep -E '^CONTRACT_HOLDING_LIMIT_POLICY=0x[a-fA-F0-9]{40}$' api/.env.lab
 
       - name: Install API dependencies
         working-directory: api

@@ -39,6 +39,8 @@ jobs:
         with:
           node-version: '22.24.0'
       - run: python3 scripts/validate-agent-guidance.py
+      - run: python3 scripts/validate-modular-layout.py
+      - run: python3 scripts/test_validate_modular_layout.py
       - run: python3 scripts/validate-agent-guidance.py --self-test
       - run: node website/build.mjs
       - run: node --check website/site.js

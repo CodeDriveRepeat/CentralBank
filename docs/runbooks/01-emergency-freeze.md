@@ -53,7 +53,7 @@ Capture the resulting transaction identifier and confirm the state transition on
 
 ## Validation checks
 
-1. Query the `DigitalToken`/applicable policy state and confirm the account is frozen.
+1. Query the `SanctionsPolicyV2` freeze state and ledger transfer eligibility and confirm the account is frozen.
 2. Attempt an authorized test transfer path from the frozen account in a safe validation environment. The transfer must be rejected.
 3. Confirm the gateway and audit trail identify the acting institution and case reference.
 
@@ -85,7 +85,7 @@ Expected evidence includes:
 
 - gateway audit event identifying the action and actor
 - transaction receipt / ledger confirmation
-- `DigitalToken` account-control event where applicable
+- `SanctionsPolicyV2` account-control event where applicable
 - case or legal reference
 - governance/authorization evidence required by the deployment
 

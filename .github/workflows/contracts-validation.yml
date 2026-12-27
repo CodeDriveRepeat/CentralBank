@@ -65,6 +65,6 @@ jobs:
         run: forge test -vvv
 
       - name: Run invariant suite
-        run: forge test --match-contract DigitalTokenInvariantTest -vvv
+        run: forge test --match-contract TokenLedgerInvariantTest -vvv
         env:
           FOUNDRY_PROFILE: ci

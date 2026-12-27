@@ -21,7 +21,7 @@ These conventions are intended to:
 | Protocol | `CentralBank Digital Token Protocol` |
 | Generic token | `Central Bank Digital Token` |
 | Token symbol | `CBDT` |
-| Core token contract | `DigitalToken` |
+| Core token contract | `TokenLedgerV2` |
 | Generic ledger | `TokenLedger` / current implementation `TokenLedgerV2` |
 | Initial reference profile | `eurosystem-reference` |
 | Initial profile denomination | `EUR` |
@@ -211,7 +211,7 @@ Contract names should describe protocol responsibility rather than a specific cu
 Preferred examples:
 
 ```text
-DigitalToken
+TokenLedgerV2
 TokenLedger
 MintBurnController
 EscrowController

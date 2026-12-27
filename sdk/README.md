@@ -194,13 +194,13 @@ Preserve explicit idempotency keys across retries. Wallet registration also acce
 
 ### Disposable lab integration test
 
-After a v1 lab deploy and gateway startup, load the generated `api/.env.lab` into a disposable shell, then run from `sdk/`:
+After a modular lab deploy and gateway startup, load the generated `api/.env.lab` into a disposable shell, then run from `sdk/`:
 
 ```bash
 CENTRALBANK_SDK_INTEGRATION=1 npm test -- --run src/lab.test.ts
 ```
 
-This creates random registered wallets, funds the payer using unlocked Anvil account 1, invokes actual SDK issuance/read/signed-transfer/burn/conditional-payment methods, and checks balances and supply deltas. Run serially with other lab scripts that assert global supply. Without the opt-in this test is skipped, which is not runtime acceptance evidence. Fresh full-checklist reruns require a fresh deployment and restarted API configuration.
+This creates random registered wallets, funds the payer using unlocked Anvil account 5, invokes actual SDK issuance/read/signed-transfer/burn/conditional-payment and case escrow methods, and checks balances and supply deltas. It rejects wrong-source/beneficiary escrow releases without state mutation, releases one case and burns another, then verifies global pause, still-paused proposal and distinct-authority confirmation. Run serially with other lab scripts that assert global supply. Without the opt-in this test is skipped, which is not runtime acceptance evidence. Fresh full-checklist reruns require a fresh deployment and restarted API configuration.
 
 
 The request-contract tests import the actual gateway schemas, so install `api/` dependencies before running the full SDK test suite from a fresh checkout (`npm ci --prefix api`). Building or consuming the SDK package itself does not require the API package. CI installs this test prerequisite explicitly.
@@ -208,3 +208,14 @@ The request-contract tests import the actual gateway schemas, so install `api/` 
 ### SDK development toolchain
 
 Use Node 22.24.0 for the validated tsup 9 build toolchain, with `npm ci`, `npm run lint`, `npm run build` and `npm test -- --run`. ESLint uses the repository's flat TypeScript configuration pattern. Build/lint parent packages supply patched esbuild/minimatch dependencies without transitive major-version overrides; this is a development-tool update, not a change to payer custody or runtime client requests.
+
+
+### Modular-only protocol
+
+The client targets the sole modular ledger through the unchanged `/api/v1` HTTP API. The HTTP version is not a selectable contract stack. Previous monolithic contract deployments/configuration are unsupported; recreate disposable research labs. This cutover provides no live-data migration or compatibility fallback.
+
+The live fixture requires `CONTRACT_TOKEN_LEDGER`, `CONTRACT_CONDITIONAL_PAYMENTS` and `CONTRACT_EMERGENCY_POLICY` from the modular deployment. Payer-signed transfers and token approval target the ledger; payment creation/confirmation target ConditionalPayments. Never reuse a signature from another deployment/chain/address/calldata. Registry and policy/controller addresses are gateway configuration, not SDK stack selectors.
+
+`placeEscrow` requires an immutable beneficiary, amount, expiry and legal basis; preserve the returned case ID. `getEscrowCase`, `releaseEscrow` and `burnEscrow` use that ID. Release must match the case's source and fixed beneficiary. Supply the same explicit idempotency key when retrying an unchanged mutation.
+
+`pauseLedger`, `proposeLedgerResume` and `confirmLedgerResume` use separate administrative endpoints. Proposal success leaves transfers, minting and burning paused until a distinct on-chain recovery authority confirms. A missing authority or rejected confirmation is an error, never automatic recovery.

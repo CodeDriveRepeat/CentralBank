@@ -1,0 +1,192 @@
+{
+  "decision": "accepted isolated modular-only reference MVP",
+  "runtime_commit": "358b890238c707d35a602f909115be65d53f04b0",
+  "clean_hosted_acceptance_commit": "e8644b74de95c0d51b327e898880855aa864acb3",
+  "runtime_followup_scope": "CI deployment caller and retirement-guard coverage only; application/runtime source unchanged",
+  "utc_date": "2026-12-27",
+  "tools": {
+    "node": "22.24.0",
+    "npm": "10.9.9",
+    "foundry": "1.7.1",
+    "opentofu": "1.13.13+hearthplane.1",
+    "hearthplane_provider": "0.7.0",
+    "qemu": "8.2.2",
+    "host_kernel": "Linux 7.0.0-44-generic"
+  },
+  "components": {
+    "contracts": {
+      "passed": 135,
+      "failed": 0,
+      "skipped": 0
+    },
+    "ci_accounting_invariants": {
+      "passed": 2,
+      "failed": 0,
+      "runs_per_test": 1000
+    },
+    "api_ordinary": {
+      "passed": 103,
+      "failed": 0,
+      "skipped": 1,
+      "skip": "Explicit deployed ABI suite executed separately"
+    },
+    "api_deployed_abi": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "dashboard": {
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "build": "passed",
+      "lint": "passed"
+    },
+    "sdk_ordinary": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 1,
+      "skip": "Explicit live case executed separately"
+    },
+    "sdk_live": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "detail": "Two isolation guards and one complete deployed lifecycle including immutable escrow and dual-authority recovery"
+    },
+    "reconciliation": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "guest_runtime_guards": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "layout_guard": {
+      "passed": 1,
+      "negative_and_http_version_subcases": 5
+    },
+    "opentofu_mock_plan": {
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "deployed_loopback_chain": {
+    "chain_id": 31337,
+    "addresses": {
+      "CONTRACT_PERMISSIONING": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "CONTRACT_WALLET_REGISTRY": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      "CONTRACT_CONDITIONAL_PAYMENTS": "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707",
+      "CONTRACT_TOKEN_LEDGER": "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
+      "CONTRACT_MINT_BURN_CONTROLLER": "0x0165878A594ca255338adfa4d48449f69242Eb8F",
+      "CONTRACT_ESCROW_CONTROLLER": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+      "CONTRACT_WATERFALL_CONTROLLER": "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1",
+      "CONTRACT_SANCTIONS_POLICY": "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82",
+      "CONTRACT_EMERGENCY_POLICY": "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e",
+      "CONTRACT_HOLDING_LIMIT_POLICY": "0x9A676e781A523b5d0C0e43731313A708CB607508"
+    },
+    "proof": "Fresh modular ABI suite, complete MVP checklist, actual SDK lifecycle, security/replay/global-pause/audit acceptance"
+  },
+  "hosted_ci": {
+    "passed": 28,
+    "failed": 0,
+    "pull_request": "https://github.com/CodeDriveRepeat/CentralBank/pull/93",
+    "lab_run": "https://github.com/CodeDriveRepeat/CentralBank/actions/runs/52115168551",
+    "contracts_run": "https://github.com/CodeDriveRepeat/CentralBank/actions/runs/52115168507",
+    "gateway_run": "https://github.com/CodeDriveRepeat/CentralBank/actions/runs/52115168529",
+    "components_run": "https://github.com/CodeDriveRepeat/CentralBank/actions/runs/52115168542"
+  },
+  "native_hearthplane": {
+    "platform": "Linux x86_64",
+    "accelerator": "tcg",
+    "runtime_commit": "358b890238c707d35a602f909115be65d53f04b0",
+    "image": {
+      "name": "Ubuntu 26.04.1 LTS",
+      "version": "26.04.1 LTS",
+      "build": "release-20261215",
+      "url": "https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/ubuntu-26.04-minimal-cloudimg-amd64.img",
+      "sha256": "6276f470cea9c21de7398fddc0bc4fece670cded8b054792a797e5f80586fd2b",
+      "source": "https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/SHA256SUMS"
+    },
+    "vm_id": "fff4fb98-b26e-49aa-8244-04ef7f5b1b8d",
+    "passed": true,
+    "steps": [
+      {
+        "name": "isolated-owner-service-started",
+        "at": "2026-12-27T13:22:10.768Z"
+      },
+      {
+        "name": "pinned-sample-init-validate-plan-no-mutation",
+        "at": "2026-12-27T13:22:16.423Z"
+      },
+      {
+        "name": "applying-real-guest",
+        "at": "2026-12-27T13:22:16.424Z"
+      },
+      {
+        "name": "guest-dashboard-auth-loopback-user-verified",
+        "at": "2026-12-27T13:30:35.273Z"
+      },
+      {
+        "name": "full-centralbank-mvp-checklist-passed",
+        "at": "2026-12-27T13:31:29.538Z"
+      },
+      {
+        "name": "graceful-target-restart-retained-minted-supply",
+        "at": "2026-12-27T13:31:49.482Z",
+        "totalSupply": "59900"
+      },
+      {
+        "name": "second-plan-converged-and-state-excludes-credentials",
+        "at": "2026-12-27T13:31:57.207Z"
+      },
+      {
+        "name": "destroy-protection-retained-vm",
+        "at": "2026-12-27T13:32:04.802Z"
+      },
+      {
+        "name": "owned-guests-stopped-state-retained",
+        "at": "2026-12-27T13:32:08.016Z",
+        "vmId": "fff4fb98-b26e-49aa-8244-04ef7f5b1b8d"
+      },
+      {
+        "name": "owned-network-helper-stopped-data-retained",
+        "at": "2026-12-27T13:33:19.886Z"
+      }
+    ],
+    "data_retained": true,
+    "hosted_private_ci": "Not started: GitHub account payment/spending-limit restriction; no checks or rules bypassed"
+  },
+  "browser": "Real gateway login, modular observed status, separate recovery controls, escrow case/beneficiary forms, 390px layout and logout passed; website single-stack layout passed at390/768/1280px",
+  "requirements": {
+    "CB-MVP-01": "PASS",
+    "CB-MVP-02": "PASS",
+    "CB-MVP-03": "PASS",
+    "CB-MVP-04": "PASS",
+    "CB-MVP-05": "PASS",
+    "CB-MVP-06": "PASS",
+    "CB-MVP-07": "PASS",
+    "CB-MVP-08": "PASS",
+    "CB-MVP-09": "PASS",
+    "CB-MVP-10": "PASS",
+    "CB-MVP-11": "PASS",
+    "CB-MVP-12": "PASS",
+    "CB-MVP-13": "PASS",
+    "CB-MVP-14": "PASS",
+    "CB-MOD-01": "PASS",
+    "CB-MOD-02": "PASS",
+    "CB-MOD-03": "PASS",
+    "CB-MOD-04": "PASS",
+    "CB-MOD-05": "PASS",
+    "CB-MOD-06": "PASS"
+  },
+  "cleanup": "Owned local API/Anvil/preview stopped; native guest and authenticated network worker stopped; old retained research VMs/disks untouched",
+  "limits": [
+    "No retained research monetary-state migration",
+    "Native Windows and packaged installers not qualified",
+    "No production deployment or independent external audit",
+    "Production signing, distributed durability, append-only audit and full runtime profile loading remain open"
+  ]
+}

@@ -1,190 +1,65 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 const originalEnv = { ...process.env };
-
-function clearSecurityConfiguration(): void {
-  for (const name of [
-    'PROTOCOL_STACK',
-    'BLOCKCHAIN_RPC_URL',
-    'BLOCKCHAIN_CHAIN_ID',
-    'BLOCKCHAIN_OPERATOR_PRIVATE_KEY',
-    'CONTRACT_PERMISSIONING',
-    'CONTRACT_WALLET_REGISTRY',
-    'CONTRACT_DIGITAL_TOKEN',
-    'CONTRACT_CONDITIONAL_PAYMENTS',
-    'CONTRACT_TOKEN_LEDGER_V2',
-    'CONTRACT_MINT_BURN_CONTROLLER_V2',
-    'CONTRACT_ESCROW_CONTROLLER_V2',
-    'CONTRACT_WATERFALL_CONTROLLER_V2',
-    'CONTRACT_SANCTIONS_POLICY_V2',
-    'CONTRACT_EMERGENCY_POLICY_V2',
-    'CONTRACT_HOLDING_LIMIT_POLICY_V2',
-    'JWT_SECRET',
-    'JWT_ISSUER',
-    'JWT_AUDIENCE',
-    'MTLS_ENABLED',
-    'MTLS_TRUSTED_INGRESS_CIDRS',
-    'MTLS_INGRESS_TOKEN',
-    'SIGNER_BACKEND',
-    'SIGNER_KMS_KEY_ID',
-  ]) {
-    delete process.env[name];
+const contracts = ['PERMISSIONING', 'WALLET_REGISTRY', 'TOKEN_LEDGER', 'CONDITIONAL_PAYMENTS', 'MINT_BURN_CONTROLLER', 'ESCROW_CONTROLLER', 'WATERFALL_CONTROLLER', 'SANCTIONS_POLICY', 'EMERGENCY_POLICY', 'HOLDING_LIMIT_POLICY'];
+beforeEach(() => {
+  vi.resetModules(); process.env = { ...originalEnv };
+  for (const name of Object.keys(process.env)) {
+    if (/^(CONTRACT_|BLOCKCHAIN_|JWT_|SIGNER_|MTLS_|CENTRALBANK_DEV_FIXTURES|ALLOW_DEMO_IDENTITIES|CORS_)/.test(name)) delete process.env[name];
   }
+});
+afterEach(() => { process.env = { ...originalEnv }; vi.resetModules(); });
+function production() {
+  Object.assign(process.env, {
+    NODE_ENV: 'production', BLOCKCHAIN_RPC_URL: 'https://rpc.example.invalid', BLOCKCHAIN_CHAIN_ID: '1',
+    SIGNER_BACKEND: 'kms', SIGNER_KMS_KEY_ID: 'arn:aws:kms:eu-central-1:000000000000:key/test',
+    JWT_SECRET: 'production-fixture-secret-long-enough', JWT_ISSUER: 'fixture-issuer', JWT_AUDIENCE: 'fixture-audience',
+    CORS_ORIGIN: 'https://dashboard.example.invalid', ALLOW_DEMO_IDENTITIES: 'false', MTLS_ENABLED: 'true',
+    MTLS_TRUSTED_INGRESS_CIDRS: '10.0.0.0/8', MTLS_INGRESS_TOKEN: 'x'.repeat(32),
+  });
+  contracts.forEach((name, i) => { process.env[`CONTRACT_${name}`] = `0x${(i + 1).toString(16).repeat(40)}`; });
 }
-
-describe('configuration fail-closed behavior', () => {
-  beforeEach(() => {
-    vi.resetModules();
-    process.env = { ...originalEnv };
-    clearSecurityConfiguration();
-  });
-
-  afterEach(() => {
-    process.env = { ...originalEnv };
-    vi.resetModules();
-  });
-
-  it.each(['staging', 'production'])('rejects missing security configuration in %s', async nodeEnv => {
+describe('sole modular configuration fail-closed behavior', () => {
+  it.each(['staging', 'production', 'development'])('rejects incomplete real configuration in %s', async nodeEnv => {
     process.env.NODE_ENV = nodeEnv;
     await expect(import('../src/config/index.js')).rejects.toThrow('Invalid configuration');
   });
-
-  it('permits local defaults in test mode', async () => {
+  it('provides isolated test fixtures without a protocol selector or legacy address fields', async () => {
     process.env.NODE_ENV = 'test';
     const { config } = await import('../src/config/index.js');
-    expect(config.nodeEnv).toBe('test');
-    expect(config.blockchain.rpcUrl).toBe('http://localhost:8545');
+    expect(config.contracts.tokenLedger).toMatch(/^0x/);
+    expect(config).not.toHaveProperty('protocolStack'); expect(config).not.toHaveProperty('contractsV2');
+    expect(config.contracts).not.toHaveProperty('digitalToken');
   });
-
-  it('loads production only when all required values are supplied', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.BLOCKCHAIN_RPC_URL = 'https://rpc.example.invalid';
-    process.env.BLOCKCHAIN_CHAIN_ID = '1';
-    process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = `0x${'1'.repeat(64)}`;
-    process.env.CONTRACT_PERMISSIONING = `0x${'1'.repeat(40)}`;
-    process.env.CONTRACT_WALLET_REGISTRY = `0x${'2'.repeat(40)}`;
-    process.env.CONTRACT_DIGITAL_TOKEN = `0x${'3'.repeat(40)}`;
-    process.env.CONTRACT_CONDITIONAL_PAYMENTS = `0x${'4'.repeat(40)}`;
-    process.env.JWT_SECRET = 'production-test-secret-that-is-long-enough';
-    process.env.JWT_ISSUER = 'centralbank-test-issuer';
-    process.env.JWT_AUDIENCE = 'centralbank-test-audience';
-    process.env.CORS_ORIGIN = 'https://dashboard.example.invalid';
-    process.env.MTLS_TRUSTED_INGRESS_CIDRS = '10.0.0.0/8';
-    process.env.MTLS_INGRESS_TOKEN = 'x'.repeat(32);
-    process.env.SIGNER_KMS_KEY_ID = 'arn:aws:kms:eu-central-1:000000000000:key/test';
-
-    const { config } = await import('../src/config/index.js');
-    expect(config.nodeEnv).toBe('production');
-    expect(config.allowDemoIdentities).toBe(false);
-    expect(config.cors.origin).not.toBe('*');
-    expect(config.mtls.enabled).toBe(true);
-    expect(config.blockchain.signerBackend).toBe('kms');
+  it('permits explicitly requested development fixtures', async () => {
+    process.env.NODE_ENV = 'development'; process.env.CENTRALBANK_DEV_FIXTURES = 'true';
+    const { config } = await import('../src/config/index.js'); expect(config.blockchain.chainId).toBe(31337);
   });
-
-  it('rejects raw key material in production', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.BLOCKCHAIN_RPC_URL = 'https://rpc.example.invalid';
-    process.env.BLOCKCHAIN_CHAIN_ID = '1';
-    process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = `0x${'1'.repeat(64)}`;
-    process.env.CONTRACT_PERMISSIONING = `0x${'1'.repeat(40)}`;
-    process.env.CONTRACT_WALLET_REGISTRY = `0x${'2'.repeat(40)}`;
-    process.env.CONTRACT_DIGITAL_TOKEN = `0x${'3'.repeat(40)}`;
-    process.env.CONTRACT_CONDITIONAL_PAYMENTS = `0x${'4'.repeat(40)}`;
-    process.env.JWT_SECRET = 'production-test-secret-that-is-long-enough';
-    process.env.JWT_ISSUER = 'centralbank-test-issuer';
-    process.env.JWT_AUDIENCE = 'centralbank-test-audience';
-    process.env.CORS_ORIGIN = 'https://dashboard.example.invalid';
-    process.env.MTLS_TRUSTED_INGRESS_CIDRS = '10.0.0.0/8';
-    process.env.MTLS_INGRESS_TOKEN = 'x'.repeat(32);
-    process.env.SIGNER_BACKEND = 'env';
-
+  it('loads all required modular addresses with fail-closed production identity and signer configuration', async () => {
+    production(); const { config } = await import('../src/config/index.js');
+    expect(Object.keys(config.contracts)).toHaveLength(10);
+    expect(config.blockchain.signerBackend).toBe('kms'); expect(config.mtls.enabled).toBe(true); expect(config.allowDemoIdentities).toBe(false);
+  });
+  it.each(contracts)('requires deployed address CONTRACT_%s', async name => {
+    production(); delete process.env[`CONTRACT_${name}`];
     await expect(import('../src/config/index.js')).rejects.toThrow('Invalid configuration');
   });
-
-  it('treats the string "false" as false, not as a truthy string', async () => {
-    process.env.NODE_ENV = 'test';
-    process.env.CORS_CREDENTIALS = 'false';
-    process.env.ENABLE_API_DOCS = 'false';
-    process.env.ALLOW_DEMO_IDENTITIES = 'false';
-
-    const { config } = await import('../src/config/index.js');
-    expect(config.cors.credentials).toBe(false);
-    expect(config.enableApiDocs).toBe(false);
-    expect(config.allowDemoIdentities).toBe(false);
-  });
-
-  it('rejects production when mTLS is enabled without a trusted ingress range', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.BLOCKCHAIN_RPC_URL = 'https://rpc.example.invalid';
-    process.env.BLOCKCHAIN_CHAIN_ID = '1';
-    process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = `0x${'1'.repeat(64)}`;
-    process.env.CONTRACT_PERMISSIONING = `0x${'1'.repeat(40)}`;
-    process.env.CONTRACT_WALLET_REGISTRY = `0x${'2'.repeat(40)}`;
-    process.env.CONTRACT_DIGITAL_TOKEN = `0x${'3'.repeat(40)}`;
-    process.env.CONTRACT_CONDITIONAL_PAYMENTS = `0x${'4'.repeat(40)}`;
-    process.env.JWT_SECRET = 'production-test-secret-that-is-long-enough';
-    process.env.JWT_ISSUER = 'centralbank-test-issuer';
-    process.env.JWT_AUDIENCE = 'centralbank-test-audience';
-    process.env.CORS_ORIGIN = 'https://dashboard.example.invalid';
-    process.env.MTLS_INGRESS_TOKEN = 'x'.repeat(32);
-
+  it('rejects zero contract addresses', async () => {
+    production(); process.env.CONTRACT_TOKEN_LEDGER = `0x${'0'.repeat(40)}`;
     await expect(import('../src/config/index.js')).rejects.toThrow('Invalid configuration');
   });
-
-  it('defaults protocolStack to v1 in test mode', async () => {
-    process.env.NODE_ENV = 'test';
-    const { config } = await import('../src/config/index.js');
-    expect(config.protocolStack).toBe('v1');
-  });
-
-  it('rejects PROTOCOL_STACK=v2 without V2 contract addresses outside local defaults', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.PROTOCOL_STACK = 'v2';
-    process.env.BLOCKCHAIN_RPC_URL = 'https://rpc.example.invalid';
-    process.env.BLOCKCHAIN_CHAIN_ID = '1';
-    process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = `0x${'1'.repeat(64)}`;
-    process.env.CONTRACT_PERMISSIONING = `0x${'1'.repeat(40)}`;
-    process.env.CONTRACT_WALLET_REGISTRY = `0x${'2'.repeat(40)}`;
-    process.env.CONTRACT_DIGITAL_TOKEN = `0x${'3'.repeat(40)}`;
-    process.env.CONTRACT_CONDITIONAL_PAYMENTS = `0x${'4'.repeat(40)}`;
-    process.env.JWT_SECRET = 'production-test-secret-that-is-long-enough';
-    process.env.JWT_ISSUER = 'centralbank-test-issuer';
-    process.env.JWT_AUDIENCE = 'centralbank-test-audience';
-    process.env.CORS_ORIGIN = 'https://dashboard.example.invalid';
-    process.env.MTLS_TRUSTED_INGRESS_CIDRS = '10.0.0.0/8';
-    process.env.MTLS_INGRESS_TOKEN = 'x'.repeat(32);
-    process.env.SIGNER_KMS_KEY_ID = 'arn:aws:kms:eu-central-1:000000000000:key/test';
-
+  it.each(['operator', 'emergency'])('rejects raw %s signing material in production', async key => {
+    production();
+    if (key === 'operator') process.env.SIGNER_BACKEND = 'env';
+    process.env[key === 'operator' ? 'BLOCKCHAIN_OPERATOR_PRIVATE_KEY' : 'BLOCKCHAIN_EMERGENCY_PRIVATE_KEY'] = `0x${'1'.repeat(64)}`;
     await expect(import('../src/config/index.js')).rejects.toThrow('Invalid configuration');
   });
-
-  it('loads PROTOCOL_STACK=v2 when all V2 addresses are supplied', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.PROTOCOL_STACK = 'v2';
-    process.env.BLOCKCHAIN_RPC_URL = 'https://rpc.example.invalid';
-    process.env.BLOCKCHAIN_CHAIN_ID = '1';
-    process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = `0x${'1'.repeat(64)}`;
-    process.env.CONTRACT_PERMISSIONING = `0x${'1'.repeat(40)}`;
-    process.env.CONTRACT_WALLET_REGISTRY = `0x${'2'.repeat(40)}`;
-    process.env.CONTRACT_DIGITAL_TOKEN = `0x${'3'.repeat(40)}`;
-    process.env.CONTRACT_CONDITIONAL_PAYMENTS = `0x${'4'.repeat(40)}`;
-    process.env.CONTRACT_TOKEN_LEDGER_V2 = `0x${'5'.repeat(40)}`;
-    process.env.CONTRACT_MINT_BURN_CONTROLLER_V2 = `0x${'6'.repeat(40)}`;
-    process.env.CONTRACT_ESCROW_CONTROLLER_V2 = `0x${'7'.repeat(40)}`;
-    process.env.CONTRACT_WATERFALL_CONTROLLER_V2 = `0x${'8'.repeat(40)}`;
-    process.env.CONTRACT_SANCTIONS_POLICY_V2 = `0x${'9'.repeat(40)}`;
-    process.env.CONTRACT_EMERGENCY_POLICY_V2 = `0x${'a'.repeat(40)}`;
-    process.env.CONTRACT_HOLDING_LIMIT_POLICY_V2 = `0x${'b'.repeat(40)}`;
-    process.env.JWT_SECRET = 'production-test-secret-that-is-long-enough';
-    process.env.JWT_ISSUER = 'centralbank-test-issuer';
-    process.env.JWT_AUDIENCE = 'centralbank-test-audience';
-    process.env.CORS_ORIGIN = 'https://dashboard.example.invalid';
-    process.env.MTLS_TRUSTED_INGRESS_CIDRS = '10.0.0.0/8';
-    process.env.MTLS_INGRESS_TOKEN = 'x'.repeat(32);
-    process.env.SIGNER_KMS_KEY_ID = 'arn:aws:kms:eu-central-1:000000000000:key/test';
-
+  it('requires trusted ingress when institutional mTLS is enabled', async () => {
+    production(); process.env.MTLS_TRUSTED_INGRESS_CIDRS = '';
+    await expect(import('../src/config/index.js')).rejects.toThrow('Invalid configuration');
+  });
+  it('does not coerce false strings to enabled security/demo flags', async () => {
+    process.env.NODE_ENV = 'test'; process.env.CORS_CREDENTIALS = 'false'; process.env.ENABLE_API_DOCS = 'false'; process.env.ALLOW_DEMO_IDENTITIES = 'false';
     const { config } = await import('../src/config/index.js');
-    expect(config.protocolStack).toBe('v2');
-    expect(config.contractsV2.tokenLedger).toBe(`0x${'5'.repeat(40)}`);
+    expect(config.cors.credentials).toBe(false); expect(config.enableApiDocs).toBe(false); expect(config.allowDemoIdentities).toBe(false);
   });
 });

@@ -89,3 +89,25 @@ export interface TransactionResult {
   txHash: string;
   blockNumber: number;
 }
+
+
+export interface EscrowRequest {
+  account: string;
+  beneficiary: string;
+  amount: number;
+  expiry: number;
+  legalBasis: string;
+  documentHash?: string;
+  idempotencyKey?: string;
+}
+
+export interface EscrowCase {
+  escrowId: string;
+  source: string;
+  beneficiary: string;
+  amount: string;
+  expiry: string;
+  caseReferenceHash: string;
+  documentHash: string;
+  state: number;
+}

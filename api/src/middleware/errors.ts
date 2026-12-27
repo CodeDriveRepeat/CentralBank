@@ -88,6 +88,8 @@ export function errorHandler(
   void _next;
   const requestId = req.headers['x-request-id'] || 'unknown';
   
+  if (err instanceof ZodError) err = new ValidationError('Request validation failed', err.issues);
+
   if (err instanceof ApiError) {
     // OWASP: Security Logging and Monitoring - Log API errors with structured context
     logger.warn('API_GATEWAY', 'VALIDATION_FAILED', {

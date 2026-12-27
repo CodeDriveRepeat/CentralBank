@@ -2,7 +2,7 @@
 
 Scripts for the CentralBank Digital Token Protocol local lab and Kind deployments.
 
-## Reference MVP smoke (v1 path)
+## Modular reference MVP smoke
 
 ```bash
 ./scripts/lab-mvp-smoke.sh
@@ -10,7 +10,7 @@ Scripts for the CentralBank Digital Token Protocol local lab and Kind deployment
 ./scripts/lab-mvp-smoke.ps1
 ```
 
-Deploys the v1 lab stack and writes `api/.env.lab`. Then `cd api && cp .env.lab .env && npm run dev`.
+Deploys the sole modular lab stack and writes `api/.env.lab`. Then `cd api && cp .env.lab .env && npm run dev`.
 
 Walk the reference MVP demo checklist against a running API:
 
@@ -22,15 +22,7 @@ Walk the reference MVP demo checklist against a running API:
 
 CI runs smoke + checklist in `.github/workflows/lab-mvp-ci.yml`.
 
-## Protocol v2 API cutover smoke
-
-```bash
-./scripts/lab-mvp-smoke-v2.sh
-# Windows:
-./scripts/lab-mvp-smoke-v2.ps1
-```
-
-Deploys `DeployLabEnvironmentV2` and writes `api/.env.lab.v2` with `PROTOCOL_STACK=v2`. Then `cd api && cp .env.lab.v2 .env && npm run dev`.
+The script writes canonical ledger, registry, payment and scoped controller addresses. There is no stack selector or legacy deployment wrapper. API version `/api/v1` is independent of the ledger architecture. Pause recovery uses separate proposal and confirmation actions with distinct on-chain authorities.
 
 ## Kind scripts
 

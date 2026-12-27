@@ -5,7 +5,7 @@ description: Review CentralBank mounted API authentication, institutional mTLS, 
 
 Follow [AGENTS.md](../../../AGENTS.md), the [gateway role](../../roles/gateway-security-reviewer.md) and [review contract](../../review.md).
 
-Map reachable routes from `api/src/index.ts` before inspecting handlers. Trace `middleware/auth.ts`, `mtls.ts`, `requestSignature.ts`, route-level permissions/key checks and production configuration. Treat `api/src/csp` as an unmounted demo unless the entrypoint changes. Do not equate caller-supplied certificate headers with a verified peer.
+Map reachable routes from `api/src/index.ts` before inspecting handlers. Trace `middleware/auth.ts`, `mtls.ts`, `requestSignature.ts`, route-level permissions/key checks and production configuration. The unmounted research CSP simulation is retired. Do not equate caller-supplied certificate headers with a verified peer.
 
 Trace signed economic requests through `services/signedTransaction.ts` and `blockchain.ts`; check payer binding, target/method/value validation and failure propagation. Inspect idempotency/signature nonce ownership, expiry, request binding, concurrency and process-local versus durable state. Review key lifecycle callers and authorization before mutations. Assess established signing-library integration and secret handling without attempting cryptanalysis.
 

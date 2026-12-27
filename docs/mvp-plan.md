@@ -1,18 +1,16 @@
-# CentralBank reference MVP plan
+# CentralBank modular reference MVP plan
 
-Status: **accepted for the isolated v1 reference MVP**; see [dated evidence](mvp-evidence-2026-12-27.md). The authoritative scope is [CB-MVP-01–14](mvp-requirements.md), with pass/fail cases and evidence in [mvp-acceptance.md](mvp-acceptance.md). Existing source or CI wiring is implementation progress, not completed acceptance.
+Status: **accepted isolated modular-only reference MVP**. [CB-MVP-01–14 and CB-MOD-01–06](mvp-requirements.md) own scope; [acceptance cases](mvp-acceptance.md) own proof and [current evidence](modular-cutover-evidence-2026-12-27.md) owns the decision. Historical monolithic acceptance is not current acceptance.
 
 | Workstream | Requirements | Required closure |
 | --- | --- | --- |
-| Reproducible components | 01, 11 | Supported dependencies, clean builds and typed SDK requests aligned to mounted API |
-| Isolated institutional lab | 02–08 | Real v1 deploy and all wallet, issuance/redemption, signed-transfer, waterfall, conditional-payment and freeze/pause state assertions |
-| Gateway correctness | 09, 13 | Active authorizers, caller/request-bound replay protection, real authorized audit evidence and negative-path regressions |
-| Truthful operator experience | 10 | Real supported actions and unknown/error handling; clearly unavailable unsupported controls, no invented success or operational state |
-| Profile and reconciliation | 12 | Coherence rejection and deterministic valid/invalid batch tests |
-| Acceptance and claims | 14 | Exact candidate evidence, mandatory suites executed, explicit remaining production gates |
+| Sole implementation | MOD-01, MOD-03 | No old-stack selector/fallback/deploy wrapper; ten canonical addresses, fresh modular metadata/config |
+| Complete protocol/gateway | MVP-02–09, MOD-02 | Registry, mint/burn, signed transfer, waterfall, conditional custody/lifecycle and policy rejection on one ledger |
+| Case escrow and dual control | MOD-04–05 | Immutable beneficiary/case IDs and distinct-authority recovery, with negative state/balance assertions |
+| UI/SDK and clean builds | MVP-01, MVP-10–11 | Real modular payloads, failure states, no fake recovery, reproducible component builds/tests |
+| Profile, reconciliation and audit | MVP-12–13 | Coherence failure, deterministic batch outcomes and actual protected/correlated audit evidence |
+| Fresh acceptance | MVP-14, MOD-06 | Exact current commit, fresh-chain/browser/SDK evidence, skip accounting, owned-resource cleanup |
 
-Owners are defined in the requirements matrix. Experts implement their assigned components, preserve the existing core flows and close review findings with regression evidence. The technical writer maintains traceability; the release reviewer checks completeness. Follow [the demo procedure](mvp-demo-checklist.md) and record proof rather than marking whole phases Done from source inspection.
+The owners are in the requirements matrix. The technical writer maintains traceability; the release reviewer checks completeness. Do not remove a core flow or repurpose earlier receipts to obtain a green decision. The sole lab command is `scripts/lab-mvp-smoke.sh`, deploying `DeployLabEnvironmentV2`; old stack-specific wrappers are retired.
 
-Protocol v2 remains a parallel deployable track. Its API cutover does not complete the v1 institutional acceptance or remove production gates. KMS/HSM, durable distributed state/append-only audit, hardened production deployment, independent assessment, V2 registry/conditional payments and non-balance migration remain post-MVP work.
-
-CentralBank/CBDT are independent research infrastructure, not sovereign money or an ECB/Eurosystem-endorsed system.
+This research cutover recreates disposable labs; it requires no retained monetary data migration and has no compatibility obligation to the old monolith. Production signing, distributed durability, full profile-driven configuration, hardened deployment, independent assessment and separately qualified Windows runtime remain beyond local reference acceptance.

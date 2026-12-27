@@ -3,6 +3,9 @@ pragma solidity ^0.8.20;
 
 import "forge-std/Script.sol";
 import "../src/GovernedPermissioning.sol";
+import "../src/Permissioning.sol";
+import "../src/WalletRegistry.sol";
+import "../src/ConditionalPayments.sol";
 import "../src/v2/TokenLedgerV2.sol";
 import "../src/v2/HoldingLimitPolicyV2.sol";
 import "../src/v2/CompositeTransferPolicyV2.sol";
@@ -33,10 +36,6 @@ contract DeployCentralBankV2 is Script {
         uint256 maxSupply;
         uint256 maxMintPerOperation;
         uint256 maxBurnPerOperation;
-        bool enableHoldingLimits;
-        bool enableSanctions;
-        bool enableEmergency;
-        bool enableWaterfall;
         bool deployGovernedPermissioning;
         bool deployMigration;
         bytes32 migrationSnapshotId;
@@ -46,6 +45,9 @@ contract DeployCentralBankV2 is Script {
         uint256 migrationClaimDeadline;
     }
 
+    Permissioning public permissioning;
+    WalletRegistry public walletRegistry;
+    ConditionalPayments public conditionalPayments;
     TokenLedgerV2 public ledger;
     HoldingLimitPolicyV2 public holdingLimitPolicy;
     SanctionsPolicyV2 public sanctionsPolicy;
@@ -63,12 +65,7 @@ contract DeployCentralBankV2 is Script {
         address deployer = vm.addr(deployerPrivateKey);
 
         require(config.governance == deployer, "GOVERNANCE_ADDRESS must equal deployer");
-        if (config.enableEmergency) {
-            require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
-        }
-        if (config.enableWaterfall) {
-            require(config.enableHoldingLimits, "waterfall requires holding limits");
-        }
+        require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
         if (config.deployMigration) {
             require(config.migrationClaimDeadline > block.timestamp, "migration deadline must be future");
         }
@@ -80,6 +77,11 @@ contract DeployCentralBankV2 is Script {
     }
 
     function loadConfig() public view returns (DeploymentConfig memory config) {
+        require(
+            vm.envOr("ENABLE_HOLDING_LIMITS", true) && vm.envOr("ENABLE_SANCTIONS", true)
+                && vm.envOr("ENABLE_EMERGENCY", true) && vm.envOr("ENABLE_WATERFALL", true),
+            "core modules cannot be disabled"
+        );
         address governance = vm.envOr("GOVERNANCE_ADDRESS", vm.envOr("ADMIN_ADDRESS", msg.sender));
         address secondAdmin = vm.envOr("SECOND_ADMIN_ADDRESS", address(0));
 
@@ -96,10 +98,6 @@ contract DeployCentralBankV2 is Script {
             maxSupply: vm.envOr("MAX_SUPPLY", uint256(100_000_000_000)),
             maxMintPerOperation: vm.envOr("MAX_MINT_PER_OPERATION", uint256(1_000_000_000)),
             maxBurnPerOperation: vm.envOr("MAX_BURN_PER_OPERATION", uint256(1_000_000_000)),
-            enableHoldingLimits: vm.envOr("ENABLE_HOLDING_LIMITS", true),
-            enableSanctions: vm.envOr("ENABLE_SANCTIONS", true),
-            enableEmergency: vm.envOr("ENABLE_EMERGENCY", true),
-            enableWaterfall: vm.envOr("ENABLE_WATERFALL", true),
             deployGovernedPermissioning: secondAdmin != address(0),
             deployMigration: vm.envOr("DEPLOY_MIGRATION", false),
             migrationSnapshotId: vm.envOr("MIGRATION_SNAPSHOT_ID", bytes32(0)),
@@ -115,7 +113,12 @@ contract DeployCentralBankV2 is Script {
             governedPermissioning = new GovernedPermissioning(config.governance, config.secondAdmin);
         }
 
+        permissioning = new Permissioning(config.governance);
+        walletRegistry = new WalletRegistry(address(permissioning));
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), config.governance);
+        permissioning.grantRole(permissioning.ORACLE_ROLE(), config.governance);
         ledger = new TokenLedgerV2(config.governance);
+        conditionalPayments = new ConditionalPayments(address(ledger), address(permissioning));
 
         mintBurnController = new MintBurnControllerV2(
             address(ledger),
@@ -133,46 +136,35 @@ contract DeployCentralBankV2 is Script {
         );
         ledger.setControllerCapabilities(address(escrowController), ledger.CAPABILITY_MOVE() | ledger.CAPABILITY_BURN());
 
-        bool anyPolicy = config.enableEmergency || config.enableSanctions || config.enableHoldingLimits;
-        if (anyPolicy) {
-            compositePolicy = new CompositeTransferPolicyV2(config.governance);
-            if (config.enableEmergency) {
-                emergencyPolicy = new EmergencyPolicyV2(config.governance, config.emergencyAuthority);
-            }
-            if (config.enableSanctions) {
-                sanctionsPolicy = new SanctionsPolicyV2(config.governance, config.sanctionsAuthority);
-            }
-            if (config.enableHoldingLimits) {
-                holdingLimitPolicy =
-                    new HoldingLimitPolicyV2(address(ledger), config.governance, config.policyAuthority);
-            }
+        compositePolicy = new CompositeTransferPolicyV2(config.governance);
+        emergencyPolicy = new EmergencyPolicyV2(config.governance, config.emergencyAuthority);
+        ledger.setIssuancePolicy(address(emergencyPolicy));
+        sanctionsPolicy = new SanctionsPolicyV2(config.governance, config.sanctionsAuthority);
+        holdingLimitPolicy = new HoldingLimitPolicyV2(
+            address(ledger), config.governance, config.policyAuthority, address(walletRegistry)
+        );
+        address[] memory policies = new address[](3);
+        policies[0] = address(emergencyPolicy);
+        policies[1] = address(sanctionsPolicy);
+        policies[2] = address(holdingLimitPolicy);
+        compositePolicy.replacePolicies(policies);
+        ledger.setTransferPolicy(address(compositePolicy));
 
-            uint256 count;
-            if (config.enableEmergency) count++;
-            if (config.enableSanctions) count++;
-            if (config.enableHoldingLimits) count++;
-
-            address[] memory policies = new address[](count);
-            uint256 i;
-            if (config.enableEmergency) {
-                policies[i++] = address(emergencyPolicy);
-            }
-            if (config.enableSanctions) {
-                policies[i++] = address(sanctionsPolicy);
-            }
-            if (config.enableHoldingLimits) {
-                policies[i++] = address(holdingLimitPolicy);
-            }
-            compositePolicy.replacePolicies(policies);
-            ledger.setTransferPolicy(address(compositePolicy));
-        }
-
-        if (config.enableWaterfall) {
-            waterfallController = new WaterfallControllerV2(
-                address(ledger), address(holdingLimitPolicy), config.governance, config.waterfallOperator
-            );
-            ledger.setControllerCapabilities(address(waterfallController), ledger.CAPABILITY_MOVE());
-        }
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), address(holdingLimitPolicy));
+        holdingLimitPolicy.setExempt(address(escrowController), true);
+        holdingLimitPolicy.setExempt(address(conditionalPayments), true);
+        walletRegistry.registerWallet(
+            address(conditionalPayments), IWalletRegistry.WalletType.PSP, address(0), keccak256("conditional-system")
+        );
+        walletRegistry.registerWallet(
+            address(escrowController), IWalletRegistry.WalletType.PSP, address(0), keccak256("legal-escrow-system")
+        );
+        waterfallController = new WaterfallControllerV2(
+            address(ledger), address(holdingLimitPolicy), config.governance, config.waterfallOperator
+        );
+        ledger.setControllerCapabilities(address(waterfallController), ledger.CAPABILITY_MOVE());
+        permissioning.grantRole(permissioning.REGISTRAR_ROLE(), address(waterfallController));
+        ledger.setWaterfallRouter(address(waterfallController));
 
         if (config.deployMigration) {
             migrationController = new MigrationControllerV2(
@@ -228,32 +220,32 @@ contract DeployLabEnvironmentV2 is DeployCentralBankV2 {
         DeploymentConfig memory config = loadConfig();
         require(config.governance == msg.sender, "GOVERNANCE_ADDRESS must equal deployer");
         config.emergencyAuthority = vm.envOr("EMERGENCY_AUTHORITY_ADDRESS", 0x70997970C51812dc3A010C7d01b50e0d17dc79C8);
-        if (config.enableEmergency) {
-            require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
-        }
-        if (config.enableWaterfall) require(config.enableHoldingLimits, "waterfall requires holding limits");
+        require(config.emergencyAuthority != config.governance, "emergency authority must differ from governance");
         vm.startBroadcast();
         _deployAndWire(config);
         vm.stopBroadcast();
 
-        console.log("export TOKEN_LEDGER_V2_ADDRESS=", address(ledger));
-        console.log("export MINT_BURN_CONTROLLER_V2_ADDRESS=", address(mintBurnController));
-        console.log("export ESCROW_CONTROLLER_V2_ADDRESS=", address(escrowController));
+        console.log("export PERMISSIONING_ADDRESS=", address(permissioning));
+        console.log("export WALLET_REGISTRY_ADDRESS=", address(walletRegistry));
+        console.log("export CONDITIONAL_PAYMENTS_ADDRESS=", address(conditionalPayments));
+        console.log("export TOKEN_LEDGER_ADDRESS=", address(ledger));
+        console.log("export MINT_BURN_CONTROLLER_ADDRESS=", address(mintBurnController));
+        console.log("export ESCROW_CONTROLLER_ADDRESS=", address(escrowController));
         if (address(emergencyPolicy) != address(0)) {
-            console.log("export EMERGENCY_POLICY_V2_ADDRESS=", address(emergencyPolicy));
+            console.log("export EMERGENCY_POLICY_ADDRESS=", address(emergencyPolicy));
             console.log("export EMERGENCY_AUTHORITY_ADDRESS=", config.emergencyAuthority);
         }
         if (address(sanctionsPolicy) != address(0)) {
-            console.log("export SANCTIONS_POLICY_V2_ADDRESS=", address(sanctionsPolicy));
+            console.log("export SANCTIONS_POLICY_ADDRESS=", address(sanctionsPolicy));
         }
         if (address(holdingLimitPolicy) != address(0)) {
-            console.log("export HOLDING_LIMIT_POLICY_V2_ADDRESS=", address(holdingLimitPolicy));
+            console.log("export HOLDING_LIMIT_POLICY_ADDRESS=", address(holdingLimitPolicy));
         }
         if (address(compositePolicy) != address(0)) {
-            console.log("export COMPOSITE_TRANSFER_POLICY_V2_ADDRESS=", address(compositePolicy));
+            console.log("export COMPOSITE_TRANSFER_POLICY_ADDRESS=", address(compositePolicy));
         }
         if (address(waterfallController) != address(0)) {
-            console.log("export WATERFALL_CONTROLLER_V2_ADDRESS=", address(waterfallController));
+            console.log("export WATERFALL_CONTROLLER_ADDRESS=", address(waterfallController));
         }
         console.log("export GOVERNANCE_ADDRESS=", config.governance);
     }

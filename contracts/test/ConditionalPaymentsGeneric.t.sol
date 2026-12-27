@@ -3,13 +3,13 @@ pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
 import "../src/Permissioning.sol";
-import "../src/DigitalToken.sol";
+import "../src/v2/TokenLedgerV2.sol";
 import "../src/ConditionalPayments.sol";
 import "../src/interfaces/IConditionalPayments.sol";
 
 contract ConditionalPaymentsGenericTest is Test {
     Permissioning internal permissioning;
-    DigitalToken internal token;
+    TokenLedgerV2 internal token;
     ConditionalPayments internal payments;
 
     address internal admin = makeAddr("admin");
@@ -21,16 +21,17 @@ contract ConditionalPaymentsGenericTest is Test {
 
     function setUp() public {
         permissioning = new Permissioning(admin);
-        token = new DigitalToken(address(permissioning));
+        token = new TokenLedgerV2(admin);
         payments = new ConditionalPayments(address(token), address(permissioning));
 
         vm.startPrank(admin);
         permissioning.grantRole(permissioning.MINTER_ROLE(), issuer);
+        token.setControllerCapabilities(issuer, token.CAPABILITY_MINT());
         permissioning.grantRole(permissioning.ORACLE_ROLE(), oracle);
         vm.stopPrank();
 
         vm.prank(issuer);
-        token.mint(payer, 200_000, keccak256("setup"));
+        token.controllerMint(payer, 200_000, keccak256("setup"));
         vm.prank(payer);
         token.approve(address(payments), type(uint256).max);
     }

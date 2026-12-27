@@ -12,7 +12,7 @@ beforeAll(async () => {
   process.env.BLOCKCHAIN_OPERATOR_PRIVATE_KEY = '0x' + '1'.repeat(64)
   process.env.CONTRACT_PERMISSIONING = '0x' + '2'.repeat(40)
   process.env.CONTRACT_WALLET_REGISTRY = '0x' + '3'.repeat(40)
-  process.env.CONTRACT_DIGITAL_TOKEN = '0x' + '4'.repeat(40)
+  process.env.CONTRACT_TOKEN_LEDGER = '0x' + '4'.repeat(40)
   process.env.CONTRACT_CONDITIONAL_PAYMENTS = '0x' + '5'.repeat(40)
 
   const dir = path.join(process.cwd(), 'logs')

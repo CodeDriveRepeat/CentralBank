@@ -14,7 +14,7 @@ Deployment profiles supply denomination, jurisdictional policy flags, and scheme
 
 - The institutional API loads it via `PROFILE_FILE` (default: repository `profiles/eurosystem-reference.json`) and **fail-closes** when policy flags disagree with `PARAMETERS_FILE` / `envs/lab/ecb-core/parameters.json` (see `api/src/config/profile.ts`).
 - Numeric rulebook values still live in parameters JSON; the profile does not replace that file yet.
-- Protocol v2 deploy scripts still take capability toggles from environment variables (`ENABLE_HOLDING_LIMITS`, `ENABLE_WATERFALL`, mint/burn limits, etc.).
+- The sole modular deploy script takes policy settings from environment variables (`ENABLE_HOLDING_LIMITS`, `ENABLE_WATERFALL`, mint/burn limits, etc.).
 
 Full profile-driven deploy/API configuration remains a post-MVP production item; the thin coherence bridge is part of the reference MVP.
 

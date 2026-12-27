@@ -45,7 +45,7 @@ Capture the transaction identifier and confirm the state transition on the confi
 
 ## Validation checks
 
-1. Query the `DigitalToken` or applicable policy state and confirm the account is frozen.
+1. Query the `TokenLedgerV2` or applicable policy state and confirm the account is frozen.
 2. Validate in a safe environment that an applicable transfer from the frozen account is rejected.
 3. Confirm the audit trail identifies the acting institution and case reference.
 
@@ -73,7 +73,7 @@ curl -X POST "https://[internal-gateway]/api/v1/transfers/unfreeze" \
 
 ## Audit evidence
 
-Expected evidence includes the gateway audit event, transaction receipt/ledger confirmation, `DigitalToken` account-control event where applicable, case/legal reference, and governance evidence required by the deployment.
+Expected evidence includes the gateway audit event, transaction receipt/ledger confirmation, `SanctionsPolicyV2` account-control event where applicable, case/legal reference, and governance evidence required by the deployment.
 
 ## Non-affiliation note
 

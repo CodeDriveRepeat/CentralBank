@@ -33,7 +33,7 @@ router.get(
     res.json({
       success: true,
       data: {
-        protocolStack: blockchainService.isV2() ? 'v2' : 'v1',
+        implementation: 'modular',
         blockchain: {
           blockNumber,
           gasPrice,
@@ -58,7 +58,7 @@ router.get(
  * @openapi
  * /admin/system/pause:
  *   post:
- *     summary: Pause token operations (emergency)
+ *     summary: Pause ledger transfers, minting and burning (emergency)
  *     tags: [Admin]
  */
 router.post(
@@ -88,42 +88,9 @@ router.post(
 
 /**
  * @openapi
- * /admin/system/unpause:
- *   post:
- *     summary: Resume token operations
- *     tags: [Admin]
- */
-router.post(
-  '/system/unpause',
-  requireRole('ECB_ADMIN'),
-  validateKeyRole(KeyRole.ISSUING), // ECB-only emergency power
-  strictRateLimiter,
-  asyncHandler(async (req: Request, res: Response) => {
-    const result = await blockchainService.unpause();
-
-    logAuditEvent({
-      action: 'SYSTEM_UNPAUSED',
-      actor: req.auth!.institutionId,
-      resource: 'system',
-      result: 'success',
-    });
-
-    res.json({
-      success: true,
-      data: {
-        action: 'status' in result && result.status === 'proposed' ? 'unpause_proposed' : 'unpaused',
-        protocolStack: blockchainService.isV2() ? 'v2' : 'v1',
-        ...result,
-      },
-    });
-  })
-);
-
-/**
- * @openapi
  * /admin/system/propose-unpause:
  *   post:
- *     summary: Propose unpause (Protocol v2 dual-control first step)
+ *     summary: Propose ledger emergency resume (first distinct-authority step)
  *     tags: [Admin]
  */
 router.post(
@@ -155,7 +122,7 @@ router.post(
  * @openapi
  * /admin/system/confirm-unpause:
  *   post:
- *     summary: Confirm unpause (Protocol v2 dual-control second step)
+ *     summary: Confirm ledger emergency resume (second distinct-authority step)
  *     tags: [Admin]
  */
 router.post(

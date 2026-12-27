@@ -1,250 +1,78 @@
-# CentralBank Smart Contract Architecture
+# CentralBank modular contract architecture
 
-## Overview
+CentralBank has one supported implementation: `TokenLedgerV2` with scoped controllers, composed policy, `WalletRegistry`, `ConditionalPayments` and institutional governance. The historical `V2` suffix is a source identifier, not a runtime choice. The all-in-one token deployment and its compatibility paths are retired. `/api/v1` is the unchanged HTTP API version.
 
-CentralBank separates token accounting, policy enforcement, operational controllers, and institutional governance. The core protocol is currency-agnostic. The generic token is **CBDT (Central Bank Digital Token)** and profile-specific denomination or policy is supplied separately.
+The current cutover is a research deployment reset, not a live-data migration. Use fresh disposable deployments and new generated configuration. [Current acceptance evidence](modular-cutover-evidence-2026-12-27.md) remains pending until the coordinator records fresh tests and chain observations for the exact candidate. [Historical evidence](mvp-evidence-2026-12-27.md) is not proof of this implementation.
 
-The repository contains both the `DigitalToken` implementation used by the default API path and the modular Protocol v2 stack (`TokenLedgerV2`, policy modules, and dedicated controllers). Balances stay in the ledger; controllers receive narrowly scoped capabilities. Protocol v2 deploys via `DeployCentralBankV2.s.sol`; the API selects the stack with `PROTOCOL_STACK=v1|v2`.
-
-```text
-                         Permissioning / Governance
-                                   |
-          +------------------------+------------------------+
-          |                        |                        |
-          v                        v                        v
-     Wallet Registry          Policy Engine            Controllers
-          |                        |                        |
-          |                 Holding limits          Mint / Burn
-          |                 Sanctions               Escrow
-          |                 Emergency controls      Waterfall
-          |                 Composite policy        Migration
-          |                        |                        |
-          +------------------------+------------------------+
-                                   |
-                                   v
-                        DigitalToken / TokenLedger
-                                   |
-                                   v
-                        Conditional Payments
-```
-
-## Core responsibilities
-
-### Permissioning and governance
-
-Permissioning defines which institutional identities may administer, issue, redeem, register participants, invoke emergency controls, or operate other privileged protocol functions. Governance and permission changes should be explicit, auditable, and subject to the configured control model.
-
-### WalletRegistry
-
-`WalletRegistry` maintains participant wallet metadata and the information required by policy and settlement flows, including wallet type, activation status, linked settlement-account references, and configured holding limits.
-
-### DigitalToken
-
-`DigitalToken` is the generic CBDT token implementation used by the current gateway integration path. Its name intentionally does not encode EUR or any other denomination.
-
-Current responsibilities include:
-
-- balances and transfers
-- allowance-based transfers
-- authorized mint and burn operations
-- emergency pause controls
-- account freeze and legal-control operations
-- wallet-registry integration
-- waterfall-related operations used by the current implementation
-
-The reference implementation uses dedicated `MINTER_ROLE` and `BURNER_ROLE` authority for issuance and redemption rather than treating those operations as an implicit property of a euro-specific or ECB-specific role.
-
-### TokenLedgerV2
-
-`TokenLedgerV2` is the modular ledger direction for the protocol. It owns balances and exposes scoped controller capabilities. Controllers should not become parallel balance stores.
-
-Implemented Protocol v2 modules today:
+## Responsibilities and trust boundaries
 
 ```text
-TokenLedgerV2
-    |
-    +--> CompositeTransferPolicyV2
-    |       +--> EmergencyPolicyV2      (global transfer pause; dual-control unpause)
-    |       +--> SanctionsPolicyV2      (freeze-only; opaque case hashes)
-    |       +--> HoldingLimitPolicyV2
-    |
-    +--> MintBurnControllerV2
-    +--> EscrowControllerV2
-    +--> WaterfallControllerV2
-    +--> MigrationControllerV2          (balance claims; not full ADR-001 state migration)
+Permissioning / governed authority
+              |
+   WalletRegistry + gateway validation
+              |
+TokenLedgerV2 -- CompositeTransferPolicyV2
+   |              |-- HoldingLimitPolicyV2
+   |              |-- SanctionsPolicyV2
+   |              `-- EmergencyPolicyV2
+   |
+   |-- MintBurnControllerV2
+   |-- EscrowControllerV2
+   |-- WaterfallControllerV2
+   `-- ConditionalPayments (payer-authorized ledger custody)
 ```
 
-These modules are unit-tested and deployable via `DeployCentralBankV2.s.sol` / `DeployLabEnvironmentV2`. With `PROTOCOL_STACK=v2`, the institutional API uses V2 sanctions/emergency/holding/escrow/waterfall controllers.
+The ledger owns balances, allowances, supply and normal payer-signed transfers. Privileged controllers receive explicit capabilities; they do not maintain parallel monetary balances. Permissioning controls institutional roles. The registry supplies wallet type, activation, linked settlement destination and holding-limit configuration. Registry/policy/ledger linkage is part of deployment wiring, not an alternative backend.
 
-### ConditionalPayments
+ConditionalPayments uses that same ledger for escrowed payment custody and preserves payer authorization through signed transaction relay. Condition completion gates release; it does not impose spending restrictions on released CBDT. Signatures must bind the payer, chain, contract, method and economic parameters. The shared gateway signer is not the economic payer.
 
-`ConditionalPayments` provides escrowed release flows without changing the fungibility of CBDT after release. Payer-custody operations are designed to require payer authorization rather than allowing a shared API operator to debit arbitrary users.
+## Issuance and redemption
 
-Supported/reference condition concepts include delivery confirmation, milestones, time locks, dispute resolution, and oracle-mediated release where implemented.
+MintBurnControllerV2 handles controlled issuance/redemption, separate authorities, operation references, pause controls, caps and ledger capabilities. Successful mint/burn must change intended balances and total supply by exactly the same minor-unit amount. A rejection must preserve state. The registry and holding policy remain independent of denomination: EUR/two decimals belongs to `eurosystem-reference`, not the asset identity.
 
-## Generic funding and transfer flows
+## Escrow cases
 
-### Wallet registration
+EscrowControllerV2 stores immutable source, beneficiary, amount, expiry, case/document hashes and lifecycle state. Creation requires a beneficiary; release/burn require the returned `escrowId`. The gateway checks supplied source and release destination against that case. The beneficiary cannot be changed by the release request.
 
-```text
-Participant
-    |
-    v
-Institution / Registrar
-    |
-    v
-WalletRegistry.registerWallet(...)
-```
-
-### Issuance
-
-```text
-Authorized issuer
-    |
-    v
-DigitalToken.mint(...) or MintBurnController
-    |
-    v
-CBDT wallet balance
-```
-
-Issuance authority, supply limits, pause controls, and profile-specific monetary rules are separate concerns. A deployment profile may denominate CBDT in EUR, but the token contract remains `DigitalToken`.
-
-### Direct transfer
-
-```text
-Payer-signed authorization
-    |
-    v
-DigitalToken.transfer(...) / ledger transfer
-    |
-    +--> policy checks
-    |
-    v
-Payee
-```
-
-The institutional API gateway relays signed economic-custody operations rather than treating its shared operator signer as the payer.
-
-### Conditional payment
-
-```text
-Payer
-  |
-  +--> approve escrow amount
-  |
-  +--> ConditionalPayments.createConditionalPayment(...)
-             |
-             v
-        escrow custody
-             |
-      condition satisfied
-             |
-             v
-        release to payee
-```
-
-Conditional logic gates settlement or release. It does not make the released CBDT non-fungible or impose post-release spending restrictions.
+States are `None`, `Active`, `Released`, `Burned`, `Expired`, `Cancelled`. Release, burn, expiry and cancellation are mutually exclusive terminal outcomes; invalid/duplicate transitions must not move value. Only eligible authority/lifecycle paths may move funds through the controller's ledger capability. Account aggregates are read-only views, not substitutes for case IDs.
 
 ## Holding limits and waterfall
 
-Holding limits are policy parameters, not properties of CBDT itself. A profile can configure limits by wallet or participant class.
+HoldingLimitPolicyV2 supplies capacity and exemptions. WaterfallControllerV2 routes excess to registered linked settlement destinations, and reverse waterfall is bounded by remaining capacity. Direct and waterfall routes must use consistent zero-limit/exemption semantics. Invalid linkage, insufficient capacity or failed policy enforcement must not leave partial balance mutations.
 
-A waterfall flow may split value so that a wallet remains within its permitted capacity while excess is routed to a linked settlement destination. Reverse-waterfall logic must remain constrained by the wallet's remaining capacity and configured authority.
+## Sanctions and emergency recovery
 
-```text
-Incoming value
-      |
-      v
-Available wallet capacity?
-   /              \
- yes              excess
-  |                 |
-wallet        linked settlement
-```
+SanctionsPolicyV2 freezes transfer eligibility while preserving balances. Confiscation is a distinct legally authorized escrow/burn process, not a consequence of freezing.
 
-## Escrow architecture
+EmergencyPolicyV2 governs transfer and issuance eligibility: the ledger issuance-policy hook blocks minting/burning while the global policy is paused, alongside transfer rejection. Recovery has two explicit steps: an authorized proposal, then confirmation by a different on-chain authority. Proposal success does not resume transfers, minting or burning. Missing distinct authority, premature/invalid confirmation and unauthorized calls fail closed. The operator UI/SDK exposes separate proposal/confirmation operations; there is no monolithic single-step unpause fallback. Controller-specific minting/burning pause controls remain independently governed; global recovery does not clear those separate controller flags. Both global and controller state require their own evidence.
 
-The modular escrow design uses immutable escrow identifiers and explicit lifecycle states. Case/document references should be represented by opaque hashes or non-sensitive references where appropriate rather than placing confidential case content on-chain.
+## Deployment and gateway configuration
 
-Reference lifecycle:
+The sole deployment source is `contracts/script/DeployCentralBankV2.s.sol`; disposable lab deployment uses `DeployLabEnvironmentV2` through `scripts/lab-mvp-smoke.sh`. Old stack-specific wrapper scripts and the monolithic deployment are not supported. Do not infer a supported second stack from the retained deployment filename.
+
+The gateway takes these ten canonical contract addresses:
 
 ```text
-Active
-  |-- release --> Released
-  |-- burn ----> Burned
-  |-- expiry --> Expired
-  `-- cancel --> Cancelled
+CONTRACT_PERMISSIONING
+CONTRACT_WALLET_REGISTRY
+CONTRACT_CONDITIONAL_PAYMENTS
+CONTRACT_TOKEN_LEDGER
+CONTRACT_MINT_BURN_CONTROLLER
+CONTRACT_ESCROW_CONTROLLER
+CONTRACT_WATERFALL_CONTROLLER
+CONTRACT_SANCTIONS_POLICY
+CONTRACT_EMERGENCY_POLICY
+CONTRACT_HOLDING_LIMIT_POLICY
 ```
 
-Expired escrow should not remain indefinitely locked. The controller design permits eligible expiry processing while preventing release, burn, or cancellation after the terminal state is reached.
+There is no `PROTOCOL_STACK` selector and no suffixed address fallback. Metadata reports `implementation: "modular"`. The local API operator/emergency signers must match the authorities deployed on-chain; `BLOCKCHAIN_EMERGENCY_PRIVATE_KEY` is a disposable development/test setting for the distinct recovery authority, not a production signing solution. Production configuration must reject raw-key signing as specified by the gateway's fail-closed validation.
 
-## Mint and burn controller
+A valid address string alone does not prove correct deployment: verify code, immutable references, controller capabilities, registry/system-wallet setup, composed policy, authority separation and actual success/rejection flows. Save reviewed plan/deployment results, chain ID, addresses and receipts without private keys. A source build is not a live deployment rehearsal.
 
-The dedicated mint/burn controller design separates issuance from redemption authority and supports:
+## Evidence and production limits
 
-- independent mint and burn authorities
-- authority rotation
-- total-supply caps
-- per-operation or configured issuance/redemption limits
-- independent pause switches
-- replay protection
-- opaque audit-reference hashes
-- ledger-scoped operation digests
+The unchanged functional requirements **CB-MVP-01–14** and additional **CB-MOD criteria** are in [requirements](mvp-requirements.md), with [Given/When/Then acceptance](mvp-acceptance.md). They cover registry, mint/burn, payer-signed transfer, waterfall, conditional payment, case escrow, dual control, gateway security, truthful UI, SDK, profile coherence, reconciliation and audit.
 
-## Migration
+Current-source testing must establish registry and ConditionalPayments functionality on this ledger; they are no longer excluded as future modular features. KMS/HSM signing, durable distributed state/append-only audit, full profile-driven configuration, hardened production deployment, full-system recovery/assurance and independent assessment remain production gates. No retained live-data migration is required or supplied for this research cutover.
 
-The migration framework supports snapshot-based balance migration using Merkle commitments, duplicate-claim protection, deadlines, governance pause/resume, exact migrated-total reconciliation, and finalization.
-
-The historical T-EUR to CentralBank rename is **not** being treated as a production migration. The migration framework remains useful as a future protocol capability for real deployed-version transitions.
-
-## Reference profile: Eurosystem
-
-The initial `eurosystem-reference` profile currently supplies EUR denomination and Eurosystem-style policy parameters for testing the generic protocol.
-
-Profile-specific terminology such as ECB, NCB, EUR, digital-euro concepts, or Eurosystem rules belongs in that profile, its documentation, or external-requirement mappings. It should not be encoded into generic contract names.
-
-## Deployment status
-
-There are two deployment paths:
-
-| Script | Status | Stack |
-| --- | --- | --- |
-| `DeployCentralBank.s.sol` | **Implemented** and used by the API/lab integration path | `Permissioning`, `WalletRegistry`, `DigitalToken`, `ConditionalPayments` |
-| `DeployCentralBankV2.s.sol` | **Implemented** for contract deployment/wiring | `TokenLedgerV2`, `MintBurnControllerV2`, `EscrowControllerV2`, optional holding/composite policy, waterfall, migration, and `GovernedPermissioning` |
-
-Lab shortcuts: `make deploy-local` / `make deploy-lab` (v1) and `make deploy-local-v2` / `make deploy-lab-v2` (Protocol v2).
-
-Protocol v2 deploy wiring:
-
-1. deploy governance address / optional `GovernedPermissioning` when `SECOND_ADMIN_ADDRESS` is set
-2. deploy `TokenLedgerV2`
-3. deploy mint/burn and escrow controllers; grant scoped ledger capabilities
-4. deploy holding-limit and composite transfer policy when `ENABLE_HOLDING_LIMITS=true`
-5. deploy waterfall controller when `ENABLE_WATERFALL=true` (requires holding limits)
-6. optionally deploy migration controller when `DEPLOY_MIGRATION=true` and snapshot metadata is supplied
-7. verify capability, policy, balance, and reconciliation invariants before enabling participant traffic
-
-Still open relative to the full README/ADR target:
-
-- broader V2 gateway/runtime acceptance beyond its existing controller cutover
-- deeper runtime profile loading into deploy (beyond API coherence checks)
-- non-balance migration (freeze, escrow cases, roles, optional allowances) per ADR-001
-- ConditionalPayments on the modular V2 ledger/escrow path
-
-## Security invariants
-
-At minimum, the architecture should preserve these properties:
-
-- no unauthorized issuance or redemption
-- no controller-owned hidden balance source
-- no economic transfer by a shared API signer on behalf of an arbitrary payer
-- conservation of supply except through authorized mint/burn operations
-- policy enforcement on all applicable transfer paths
-- replay/idempotency protection on privileged operations
-- explicit emergency and governance authority
-- auditable role and controller configuration
-
-## Non-affiliation notice
-
-CentralBank is an independent open-source technical reference implementation. The Eurosystem reference profile may be informed by published digital-euro concepts, but CentralBank and CBDT are not issued, endorsed, sponsored, approved, or operated by the European Central Bank, the Eurosystem, or any national central bank.
+The historical [ADR-001](architecture/adr-001-protocol-v2-contract-architecture.md) and [ADR-004](architecture/adr-004-centralbank-cbdt-naming.md) retain provenance; their old-stack coexistence/naming assumptions are superseded by this sole-modular decision. CentralBank/CBDT remain independent technical references without ECB/Eurosystem/national-central-bank endorsement or monetary value.

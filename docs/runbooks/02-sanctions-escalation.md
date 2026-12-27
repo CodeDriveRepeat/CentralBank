@@ -66,7 +66,7 @@ Once an on-chain freeze or transfer-policy restriction is confirmed, all applica
 
 Authorized read-only oversight can be provided through:
 
-- `DigitalToken` and policy-controller events
+- `TokenLedgerV2` and policy-controller events
 - append-only audit records
 - transaction receipts
 - signed policy manifests

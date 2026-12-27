@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const addressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
+const addressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/).refine(value => !/^0x0{40}$/i.test(value), 'Contract address must not be zero');
 
 const configSchema = z.object({
   host: z.string().min(1).default('0.0.0.0'),
@@ -20,27 +20,22 @@ const configSchema = z.object({
     signerBackend: z.enum(['env', 'kms']).default('env'),
     operatorPrivateKey: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
     kmsKeyId: z.string().min(1).optional(),
+    emergencyPrivateKey: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
     confirmations: z.coerce.number().int().positive().max(64).default(1),
   }),
-
-  protocolStack: z.enum(['v1', 'v2']).default('v1'),
 
   contracts: z.object({
     permissioning: addressSchema,
     walletRegistry: addressSchema,
-    digitalToken: addressSchema,
     conditionalPayments: addressSchema,
+    tokenLedger: addressSchema,
+    mintBurnController: addressSchema,
+    escrowController: addressSchema,
+    waterfallController: addressSchema,
+    sanctionsPolicy: addressSchema,
+    emergencyPolicy: addressSchema,
+    holdingLimitPolicy: addressSchema,
   }),
-
-  contractsV2: z.object({
-    tokenLedger: addressSchema.optional(),
-    mintBurnController: addressSchema.optional(),
-    escrowController: addressSchema.optional(),
-    waterfallController: addressSchema.optional(),
-    sanctionsPolicy: addressSchema.optional(),
-    emergencyPolicy: addressSchema.optional(),
-    holdingLimitPolicy: addressSchema.optional(),
-  }).default({}),
 
   auth: z.object({
     jwtSecret: z.string().min(32),
@@ -101,6 +96,7 @@ function bool(value: string | undefined, fallback: boolean): boolean {
 function loadConfig() {
   const nodeEnv = process.env['NODE_ENV'] ?? (process.env['VITEST'] ? 'test' : 'development');
   const permitsLocalDefaults = nodeEnv === 'development' || nodeEnv === 'test';
+  const permitsFixtures = nodeEnv === 'test' || (nodeEnv === 'development' && bool(process.env['CENTRALBANK_DEV_FIXTURES'], false));
   const dummyAddr = '0x1234567890123456789012345678901234567890';
   const dummyKey = '0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
   const developmentJwtSecret = 'development-secret-key-min-32-chars!';
@@ -108,11 +104,10 @@ function loadConfig() {
   const required = (name: string, localDefault?: string): string | undefined => {
     const value = process.env[name];
     if (value) return value;
-    if (permitsLocalDefaults) return localDefault;
+    if (permitsFixtures) return localDefault;
     return undefined;
   };
 
-  const protocolStack = (process.env['PROTOCOL_STACK'] ?? 'v1').toLowerCase();
 
   const result = configSchema.safeParse({
     host: process.env['API_HOST'],
@@ -122,29 +117,26 @@ function loadConfig() {
     trustProxy: process.env['TRUST_PROXY'] ?? false,
     enableApiDocs: bool(process.env['ENABLE_API_DOCS'], permitsLocalDefaults),
     allowDemoIdentities: bool(process.env['ALLOW_DEMO_IDENTITIES'], nodeEnv === 'test'),
-    protocolStack,
     blockchain: {
       rpcUrl: required('BLOCKCHAIN_RPC_URL', 'http://localhost:8545'),
       chainId: required('BLOCKCHAIN_CHAIN_ID', '31337'),
       signerBackend: process.env['SIGNER_BACKEND'] ?? (permitsLocalDefaults ? 'env' : 'kms'),
       operatorPrivateKey: required('BLOCKCHAIN_OPERATOR_PRIVATE_KEY', dummyKey),
       kmsKeyId: process.env['SIGNER_KMS_KEY_ID'],
+      emergencyPrivateKey: process.env['BLOCKCHAIN_EMERGENCY_PRIVATE_KEY'],
       confirmations: process.env['BLOCKCHAIN_CONFIRMATIONS'],
     },
     contracts: {
       permissioning: required('CONTRACT_PERMISSIONING', dummyAddr),
       walletRegistry: required('CONTRACT_WALLET_REGISTRY', dummyAddr),
-      digitalToken: required('CONTRACT_DIGITAL_TOKEN', dummyAddr),
       conditionalPayments: required('CONTRACT_CONDITIONAL_PAYMENTS', dummyAddr),
-    },
-    contractsV2: {
-      tokenLedger: process.env['CONTRACT_TOKEN_LEDGER_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      mintBurnController: process.env['CONTRACT_MINT_BURN_CONTROLLER_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      escrowController: process.env['CONTRACT_ESCROW_CONTROLLER_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      waterfallController: process.env['CONTRACT_WATERFALL_CONTROLLER_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      sanctionsPolicy: process.env['CONTRACT_SANCTIONS_POLICY_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      emergencyPolicy: process.env['CONTRACT_EMERGENCY_POLICY_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
-      holdingLimitPolicy: process.env['CONTRACT_HOLDING_LIMIT_POLICY_V2'] || (permitsLocalDefaults ? dummyAddr : undefined),
+      tokenLedger: required('CONTRACT_TOKEN_LEDGER', dummyAddr),
+      mintBurnController: required('CONTRACT_MINT_BURN_CONTROLLER', dummyAddr),
+      escrowController: required('CONTRACT_ESCROW_CONTROLLER', dummyAddr),
+      waterfallController: required('CONTRACT_WATERFALL_CONTROLLER', dummyAddr),
+      sanctionsPolicy: required('CONTRACT_SANCTIONS_POLICY', dummyAddr),
+      emergencyPolicy: required('CONTRACT_EMERGENCY_POLICY', dummyAddr),
+      holdingLimitPolicy: required('CONTRACT_HOLDING_LIMIT_POLICY', dummyAddr),
     },
     auth: {
       jwtSecret: required('JWT_SECRET', developmentJwtSecret),
@@ -171,25 +163,6 @@ function loadConfig() {
 
   if (!result.success) structuredConfigError(result.error.format());
 
-  if (result.data.protocolStack === 'v2') {
-    const missing = Object.entries({
-      tokenLedger: result.data.contractsV2.tokenLedger,
-      mintBurnController: result.data.contractsV2.mintBurnController,
-      escrowController: result.data.contractsV2.escrowController,
-      waterfallController: result.data.contractsV2.waterfallController,
-      sanctionsPolicy: result.data.contractsV2.sanctionsPolicy,
-      emergencyPolicy: result.data.contractsV2.emergencyPolicy,
-      holdingLimitPolicy: result.data.contractsV2.holdingLimitPolicy,
-    })
-      .filter(([, value]) => !value)
-      .map(([key]) => key);
-    if (missing.length > 0) {
-      structuredConfigError({
-        contractsV2: [`PROTOCOL_STACK=v2 requires V2 addresses: ${missing.join(', ')}`],
-      });
-    }
-  }
-
   if (!permitsLocalDefaults && result.data.allowDemoIdentities) {
     structuredConfigError({ allowDemoIdentities: ['Demo identities are forbidden outside development and test'] });
   }
@@ -201,6 +174,8 @@ function loadConfig() {
   if (!permitsLocalDefaults && !result.data.mtls.enabled) {
     structuredConfigError({ mtls: { enabled: ['Institutional mTLS is required in staging and production'] } });
   }
+
+  if (!permitsLocalDefaults && result.data.blockchain.emergencyPrivateKey) structuredConfigError({ blockchain: { emergencyPrivateKey: ['Raw emergency keys are forbidden outside development and test'] } });
 
   if (result.data.blockchain.signerBackend === 'env') {
     if (!permitsLocalDefaults) {
